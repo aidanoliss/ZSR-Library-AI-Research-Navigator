@@ -550,6 +550,10 @@ test("market questions lead with an appropriate report or data link, without rep
   assert.equal(scholarly.researchSpec.sourceRequirements.peerReviewed, true);
   assert.equal(marketResearchRoute(scholarly.researchSpec), null);
   assert.match(scholarly.searchTerms[0], /sunscreen/i);
+  const studyAfterMarketSearch = buildResearchPlan("Find studies on why college athletes skip sunscreen", 5, "auto", "data");
+  assert.equal(studyAfterMarketSearch.modeId, "scholarly");
+  assert.equal(marketResearchRoute(studyAfterMarketSearch.researchSpec), null);
+
 });
 
 test("US variants normalize through market searches and updated follow-up geography controls routing", () => {

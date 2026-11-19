@@ -205,14 +205,15 @@ export function inferExplicitModeRequest(text, fallback = DEFAULT_MODE_ID) {
   // Preserve an explicitly selected non-default mode. The default scholarly
   // setting may be refined only by unmistakable source-type language.
   const explicitScholarly = /\b(?:peer[- ]reviewed|scholarly (?:sources?|research|articles?|studies)|(?:journal|research) articles?|systematic reviews?|meta[- ]analys(?:is|es)|randomi[sz]ed controlled trials?)\b/i.test(value);
-  if (fallback === "data" && explicitScholarly) return "scholarly";
+  const studyRequest = /^(?:(?:peer[- ]reviewed|scholarly|academic|scientific|journal|empirical|experimental|primary|original|recent)\s+)*(?:(?:research|study)(?=\s+(?:about|on|of|into)\b)|studies|articles?|papers?)\b/i.test(value) || /^(?:systematic|scoping|literature) reviews?\b/i.test(value);
+  if (fallback === "data" && (explicitScholarly || studyRequest)) return "scholarly";
   if (fallback && fallback !== DEFAULT_MODE_ID) return fallback;
   const knownItem = extractKnownItemRequest(text);
   if (knownItem?.kind === "book") return "books";
   if (knownItem?.kind === "article") return "scholarly";
   // Interpret the requested object before considering any topical nouns. In
   // "studies of newspaper coverage", newspaper is the subject, not the format.
-  if (/^(?:(?:peer[- ]reviewed|scholarly|academic|scientific|journal|empirical|experimental|primary|original|recent)\s+)*(?:research|studies|study|articles?|papers?)\b/i.test(value) || /^(?:systematic|scoping|literature) reviews?\b/i.test(value)) return "scholarly";
+  if (studyRequest) return "scholarly";
   if (/^(?:primary sources?|archival (?:sources?|materials?)|original documents?)\b/i.test(value)) return "primary";
   if (/^(?:(?:scholarly|academic)\s+)?(?:books?|e-?books?|monographs?|background sources?|handbooks?)(?:\s+(?:about|on|of|for|introducing|regarding|concerning)\b|$)/i.test(value)) return "books";
   if (/^(?:news(?:paper)?(?: articles?| reports?| coverage)?|current events?|press coverage)\b/i.test(value)) return "news";
