@@ -5,8 +5,9 @@ import { ResearchPrivacyContext } from "./researchPrivacy.js";
 import { ResearchChatContext } from "./researchChatContext.js";
 import SourceIdentityNotice from "./SourceIdentityNotice.jsx";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { reviseSearchTopic, improveResearchPrompt } from "./resultSearch.js";
+import { refineResearchScope, searchScopeSummary, searchScopeTopic } from "./resultSearch.js";
 import { getSearchMode } from "../config/libraryLinks.js";
+import { extractMethodRequirements } from "../config/researchSpec.js";
 import { filterSavedSources, isSavedSource, RESEARCH_ITEM_STATUSES, researchItemKey, sourceForResearchItem } from "./researchWorkspace.js";
 import { sourcePublicationYear } from "./sourceAssessment.js";
 import CitationExport from "./CitationExport.jsx";
@@ -18,28 +19,29 @@ export const RESULT_VIEWS = [
   { id: "saved", label: "Saved sources" },
 ];
 
+const EMPTY_SCOPE = { population: "", geography: "", timePeriod: "", method: "", comparison: "" };
+
 export function ResultWorkspaceHeader({ id, view, onViewChange, onEditRequirements, topic, researchSpec, mode, busy, onSearch, savedCount = 0 }) {
-  const [draft, setDraft] = useState(topic || "");
-  const [error, setError] = useState("");
   const [improving, setImproving] = useState(false);
-  const [scope, setScope] = useState({ population: "", geography: "", method: "", comparison: "" });
-  const [promptNotice, setPromptNotice] = useState("");
+  const [scope, setScope] = useState(EMPTY_SCOPE);
   const [priorities, setPriorities] = useState({});
-  useEffect(() => setPriorities({}), [researchSpec]);
+  useEffect(() => { setPriorities({}); setScope(EMPTY_SCOPE); }, [researchSpec]);
   const inputId = useId();
   const tabRefs = useRef({});
-  useEffect(() => setDraft(topic || ""), [topic]);
-  const requirements = researchSpec?.sourceRequirements || {};
-  // The question is already shown in the conversation; revisions run from here
-  // without a second copy of the topic box.
-  function runSearch(text, changes) {
-    if (!text.trim() || !onSearch || busy) return;
-    let next;
-    try { next = reviseSearchTopic(text, researchSpec, mode); }
-    catch (cause) { setError(cause.message); return; }
-    setError("");
+  const revisedScope = researchSpec && Object.values(scope).some((value) => value.trim()) ? refineResearchScope(researchSpec, scope) : null;
+  const refinementLabels = revisedScope ? searchScopeSummary(revisedScope) : [];
+  const methodError = scope.method.trim() && !extractMethodRequirements(scope.method).include.length;
+  const comparisonError = scope.comparison.trim() && (!/\S\s+(?:vs\.?|versus|and|with)\s+\S/i.test(scope.comparison.trim()) || !revisedScope?.comparison);
+  const periodError = /\b(?:published|publication)\b/i.test(scope.timePeriod);
+  function runRefinement() {
+    if (!revisedScope || busy || methodError || comparisonError || periodError) return;
+    const previousLabels = searchScopeSummary(researchSpec);
+    const changes = refinementLabels.filter((label) => !previousLabels.includes(label));
+    const request = [`Refine this search for ${searchScopeTopic(revisedScope)}.`, ...changes].join("\n").slice(0, 2000);
+    setImproving(false);
+    setScope(EMPTY_SCOPE);
     onViewChange("results");
-    onSearch(`Search for sources on: ${text.trim()}`, { mode: next.mode, researchSpec: next, changes });
+    onSearch(request, { mode: revisedScope.mode, researchSpec: revisedScope, changes: changes.length ? changes.map((label) => ({ label: "Scope", after: label })) : [{ label: "Scope", after: "Reviewed current scope" }] });
   }
   function moveTab(event, current) {
     const index = RESULT_VIEWS.findIndex((item) => item.id === current);
@@ -53,33 +55,32 @@ export function ResultWorkspaceHeader({ id, view, onViewChange, onEditRequiremen
     tabRefs.current[next]?.focus();
   }
   return <header className="result-workspace-header">
-    {Object.keys(researchSpec?.preferredFacets || {}).length > 0 && <p className="scope-preference-tags">{Object.entries(researchSpec.preferredFacets).map(([key, value]) => <span key={key}>Preferred {key}: {value}</span>)}</p>}
-    {error && <p className="error-note" role="alert">{error}</p>}
-    <div className="result-active-requirements" aria-label="Requirements kept for this search">
-      <span>{getSearchMode(researchSpec?.mode || mode).shortLabel}</span>
-      {(requirements.publicationYearFrom || requirements.publicationYearTo) && <span>Published {requirements.publicationYearFrom || "any year"}–{requirements.publicationYearTo || "present"}</span>}
-      {researchSpec?.facets?.timePeriod && <span>Topic period: {researchSpec.facets.timePeriod}</span>}
-      {researchSpec?.facets?.method && <span>Method: {researchSpec.facets.method}</span>}
-      {requirements.peerReviewed && <span>Peer review required</span>}
-      <button type="button" onClick={() => { onViewChange("strategy"); onEditRequirements?.(); }}>Edit search</button>
-      {onSearch && <button type="button" className="prompt-improve-toggle" aria-expanded={improving} aria-controls={`${inputId}-improve`} onClick={() => { setImproving(!improving); setPromptNotice(""); }}>Refine prompt</button>}
+    <div className="result-scope" aria-label="Current search scope">
+      <div className="result-scope-topic"><span>Current search</span><strong>{searchScopeTopic(researchSpec, topic) || "Your research question"}</strong></div>
+      <div className="result-active-requirements">
+        <span>{getSearchMode(researchSpec?.mode || mode).shortLabel}</span>
+        {searchScopeSummary(researchSpec).map((label) => <span key={label}>{label}</span>)}
+        <button type="button" onClick={() => { onViewChange("strategy"); onEditRequirements?.(); }}>Edit search</button>
+        {onSearch && researchSpec && <button type="button" aria-expanded={improving} aria-controls={improving ? `${inputId}-improve` : undefined} onClick={() => setImproving(!improving)}>Refine prompt</button>}
+      </div>
     </div>
     {onSearch && improving && <div className="prompt-improvement">
-      {improving && <section id={`${inputId}-improve`} aria-label="Prompt refinement">
-        <strong>Make the scope clearer</strong>
-        <p>Add only the details you need. Leave a field blank to keep the search broad.</p>
+      <section id={`${inputId}-improve`} aria-label="Prompt refinement">
+        <strong>Refine the current search</strong>
+        <p>Enter only what you want to change. Blank fields keep the current scope.</p>
         <div className="prompt-scope-fields">{[
-          ["population", "Who or what?", "e.g. undergraduate students"],
-          ["geography", "Where?", "e.g. United States"],
+          ["population", "Population", "e.g. undergraduate students"],
+          ["geography", "Location", "e.g. United States"],
+          ["timePeriod", "Study period", "e.g. 2015–2020"],
           ["method", "Study method", "e.g. systematic reviews"],
-          ["comparison", "Compare with", "e.g. in-person teaching"],
-        ].map(([key, label, hint]) => <label key={key}>{label}<input value={scope[key]} maxLength={160} placeholder={hint} onChange={(event) => setScope({ ...scope, [key]: event.target.value })} /></label>)}</div>
-        <label className="prompt-preview-label">Prompt preview<textarea readOnly rows={4} value={improveResearchPrompt(draft, scope)} /></label>
-        <p>Your other requirements stay in place.</p>
-        <button type="button" disabled={busy || !draft.trim() || improveResearchPrompt(draft, scope).length > 2000} onClick={() => { const improved = improveResearchPrompt(draft, scope); setScope({ population: "", geography: "", method: "", comparison: "" }); setImproving(false); runSearch(improved, [{ label: "Topic", after: improved }]); }}>Search with this prompt</button>
-        {improveResearchPrompt(draft, scope).length > 2000 && <p role="alert">Shorten the topic or scope to 2,000 characters before applying.</p>}
-      </section>}
-      {promptNotice && <p role="status">{promptNotice}</p>}
+          ["comparison", "Groups or approaches to compare", "e.g. online vs. in-person teaching"],
+        ].map(([key, label, hint]) => <label key={key}>{label}<input value={scope[key]} maxLength={120} placeholder={hint} onChange={(event) => setScope({ ...scope, [key]: event.target.value })} /></label>)}</div>
+        {revisedScope && <div className="refinement-scope-summary"><strong>Scope after these edits</strong><p>{refinementLabels.join("  •  ") || "No scope filters"}</p></div>}
+        <button type="button" disabled={Boolean(busy || !revisedScope || methodError || comparisonError || periodError)} onClick={runRefinement}>Apply & search</button>
+        {methodError && <p>Try a recognized design, such as a systematic review, meta-analysis, or randomized trial.</p>}
+        {comparisonError && <p>Enter two sides, such as “online vs. in-person classes.”</p>}
+        {periodError && <p>Use Edit search to change publication dates. Study period refers to the years covered by the research.</p>}
+      </section>
     </div>}
     {onSearch && scopePriorityRows(researchSpec).length > 0 && <details className="scope-priority-editor"><summary>Required criteria & preferences</summary><ScopePriorityControls spec={researchSpec} priorities={priorities} onChange={setPriorities} /><button type="button" className="scope-apply" disabled={busy || !Object.keys(priorities).length} onClick={() => {
       const next = applyScopePriorities(researchSpec, priorities);

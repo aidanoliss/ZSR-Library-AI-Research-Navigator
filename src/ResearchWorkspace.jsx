@@ -14,11 +14,14 @@ import {
   mergeWorkspaceImport,
   WORKSPACE_MAX_BYTES,
   isSavedSource,
+  saveRecordedStatistic,
+  removeRecordedStatistic,
   workspaceTabAfterKey,
   explorationRelationshipLabel,
 } from "./researchWorkspace.js";
 import { assignmentProgress } from "./workspaceRequirements.js";
 import { RequirementProgress, SavedSourceEvidence, SourceComparison } from "./WorkspaceSourcePanels.jsx";
+import { RecordedStatistics, RecordStatisticForm } from "./RecordedStatistics.jsx";
 
 const Icon = {
   close: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>,
@@ -138,6 +141,16 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
     });
   }
 
+  function saveFigure(report, figure) {
+    onChange(saveRecordedStatistic(latestWorkspaceRef.current, report, figure));
+    announce(figure.id ? "Figure updated." : "Figure saved with its original report in Saved sources.");
+  }
+
+  function removeFigure(sourceId, statisticId) {
+    onChange(removeRecordedStatistic(latestWorkspaceRef.current, sourceId, statisticId));
+    announce("Figure removed. The source is still saved.");
+  }
+
   function removeTrailItem(id) {
     onChange({ ...current, trail: current.trail.filter((item) => item.id !== id) });
     setComparisonIds((ids) => ids.filter((value) => value !== id));
@@ -212,7 +225,7 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
       if (latestWorkspaceRef.current !== originalWorkspace) throw new Error("This workspace changed while reading the file. Select the file again to merge into the latest version.");
       const merged = mergeWorkspaceImport(current, imported.workspace);
       onChange(merged.workspace);
-      announce(`Imported ${merged.addedItems} saved items and ${merged.addedSearches} searches. ${merged.skippedDuplicates} duplicates skipped. ${merged.keptExistingBrief ? "Your existing brief was kept." : "Imported assignment text stays off for AI requests until you enable it."} Recheck imported metadata in the provider record.`);
+      announce(`Imported ${merged.addedItems} saved items and ${merged.addedSearches} searches. ${merged.addedFigures ? `Added ${merged.addedFigures} figures to previously saved reports. ` : ""}${merged.skippedDuplicates} duplicate records skipped. ${merged.keptExistingBrief ? "Your existing brief was kept." : "Imported assignment text stays off for AI requests until you enable it."} Recheck imported metadata in the provider record.`);
     } catch (cause) { setError(cause.message || "Could not import this workspace. Your saved work was kept."); }
     finally { setImporting(false); }
   }
@@ -329,8 +342,14 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
             tabIndex={0}
             aria-labelledby="workspace-tab-trail"
           >
+            <details className="workspace-record-figure">
+              <summary>Record a figure from a report</summary>
+              <p className="workspace-figure-help">Enter a figure you found in an original report. Record its units and scope so you can check or cite it later.</p>
+              <RecordStatisticForm onSave={saveFigure} />
+            </details>
             <SourceComparison items={comparisonItems} spec={progress.spec} onClear={() => { setComparisonIds([]); announce("Comparison cleared."); }} />
             <SavedSourcesView items={current.trail} onRemove={onRemoveResearchItem} onUpdate={onUpdateResearchItem} removedItem={removedItem} onUndoRemove={onUndoRemove} renderExtra={(item) => <>
+              <RecordedStatistics item={item} onSave={saveFigure} onRemove={removeFigure} />
               <label className="workspace-compare-choice"><input type="checkbox" checked={comparisonIds.includes(item.id)} onChange={() => toggleComparison(item.id)} aria-label={`Compare ${item.title}`} disabled={!comparisonIds.includes(item.id) && comparisonItems.length >= 3} />Compare source (up to 3)</label>
               <details className="workspace-item-notes"><summary>Requirements & citation</summary><SavedSourceEvidence item={item} spec={progress.spec} /><label>Citation details<textarea maxLength={4000} rows={2} value={item.citation} onChange={(event) => updateTrailItem(item.id, { citation: event.target.value })} placeholder="Check author, title, date and DOI in the original record." /></label></details>
             </>} />

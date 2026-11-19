@@ -1,8 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildResultQueryOptions, resultQueryFilters, resultSearchVocabulary } from "../src/resultDiscovery.js";
+import { buildMarketSearchPhrase, buildResultQueryOptions, resultQueryFilters, resultSearchVocabulary } from "../src/resultDiscovery.js";
 import { buildResearchSpec, researchFacetExpressions } from "../config/researchSpec.js";
 import { validateCompiledQuery } from "../config/queryCompiler.js";
+
+test("market starter phrases preserve relevant keywords, geography and population", () => {
+  const spec = {
+    concepts: [{ preferredTerm: "fitness apps" }, { preferredTerm: "college students" }, { preferredTerm: "wearables", required: false }],
+    facets: { geography: "United States", population: "College students" },
+  };
+  assert.equal(buildMarketSearchPhrase(spec), "fitness apps College students United States");
+  assert.equal(spec.concepts.length, 3);
+});
+
+test("market starter phrases preserve an explicit exact phrase and exclusion", () => {
+  const spec = {
+    concepts: [{ preferredTerm: "food delivery", exactPhrase: true }],
+    facets: { geography: "North Carolina" },
+    excludedTerms: ["restaurants"],
+  };
+  assert.equal(buildMarketSearchPhrase(spec), '"food delivery" AND "North Carolina" AND NOT restaurants');
+});
 
 test("result query variants preserve comparison groups, method exclusions, and assignment filters", () => {
   const spec = buildResearchSpec("Sanctions and their impact on authoritarian regimes vs democracies. I do not want systematic reviews.", { modeId: "scholarly" });

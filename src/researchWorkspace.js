@@ -100,6 +100,43 @@ function safeUrl(value) {
   } catch { return ""; }
 }
 
+export const RECORDED_STATISTIC_LIMIT = 10;
+export const RECORDED_STATISTIC_FIELD_LIMITS = {
+  measure: 200, value: 80, units: 80, period: 100, population: 200, geography: 200, location: 160,
+};
+
+export const RECORDED_STATISTIC_LABELS = {
+  observed: "Observed",
+  estimated: "Estimate",
+  forecast: "Forecast",
+  unknown: "Status unknown",
+};
+
+function normalizeRecordedStatistic(value) {
+  if (!plainObject(value)) return null;
+  const fields = Object.fromEntries(Object.entries(RECORDED_STATISTIC_FIELD_LIMITS).map(([key, limit]) => [key,
+    textValue(value[key], limit).replace(/\s+/g, " ").trim(),
+  ]));
+  if (!fields.measure || !fields.value) return null;
+  return { id: textValue(value.id, 160), ...fields,
+    basis: Object.hasOwn(RECORDED_STATISTIC_LABELS, value.basis) ? value.basis : "unknown" };
+}
+
+function normalizeRecordedStatistics(value) {
+  if (!Array.isArray(value)) return [];
+  return uniqueBy(value.slice(0, RECORDED_STATISTIC_LIMIT).map(normalizeRecordedStatistic).filter((entry) => entry?.id), (entry) => entry.id);
+}
+
+export function recordedStatisticNotes(value) {
+  return normalizeRecordedStatistics(value).map((entry) => {
+    const context = [
+      [entry.period, "Period"], [entry.population, "Population or market"], [entry.geography, "Geography"], [entry.location, "Page or table"],
+    ].filter(([content]) => content).map(([content, label]) => `${label}: ${content}`);
+    return [`Student-recorded figure (check the original): ${entry.measure} — ${[entry.value, entry.units].filter(Boolean).join(" ")}`,
+      RECORDED_STATISTIC_LABELS[entry.basis], ...context].join(" · ");
+  });
+}
+
 function boundedMetadata(value, depth = 0) {
   if (depth > 3) return undefined;
   if (typeof value === "string") return textValue(value, 4000);
@@ -214,15 +251,18 @@ function normalizeTrailItem(item, index = 0) {
   const sourceRecord = normalizeSourceRecord(item.sourceRecord || item);
   if (item.imported && sourceRecord.identityCheck) sourceRecord.identityCheck = normalizeIdentityCheck(sourceRecord.identityCheck, { imported: true });
   const kind = ITEM_KINDS.has(item.kind) ? item.kind : "lead";
+  const url = safeUrl(item.url || sourceRecord.url);
+  const recordedStatistics = url && isSavedSource({ kind }) ? normalizeRecordedStatistics(item.recordedStatistics) : [];
   return {
     id: textValue(item.id || `trail-restored-${index}`, 160),
     kind,
     title: textValue(item.title || item.query, 1000).trim(),
-    url: safeUrl(item.url || sourceRecord.url),
+    url,
     detail: textValue(item.detail),
     status: RESEARCH_ITEM_STATUSES.some((status) => status.id === item.status) ? item.status : "promising",
     notes: textValue(item.notes),
     evidenceEntries: normalizeEvidenceEntries(item.evidenceEntries),
+    ...(recordedStatistics.length ? { recordedStatistics } : {}),
     citation: typeof item.citation === "string" ? textValue(item.citation) : "",
     savedAt: Number.isFinite(Number(item.savedAt)) && Number(item.savedAt) > 0 ? Number(item.savedAt) : 0,
     sourceRecord,
@@ -341,11 +381,50 @@ export function updateResearchItem(workspace, item, patch) {
       evidenceEntries: patch.evidenceEntries === undefined ? entry.evidenceEntries : normalizeEvidenceEntries(patch.evidenceEntries) } : entry) });
 }
 
+/** Store a student's transcription with the original report, without changing its citation metadata. */
+export function saveRecordedStatistic(workspace, report, draft, now = Date.now()) {
+  const current = normalizeResearchWorkspace(workspace);
+  const reportUrl = safeUrl(report?.url);
+  const reportTitle = textValue(report?.title, 1000).trim();
+  if (!reportTitle || !reportUrl) throw new Error("Enter the report title and its original HTTP or HTTPS link.");
+
+  const existing = current.trail.find((item) => isSavedSource(item) && item.url
+    && researchItemKey({ kind: "source", url: item.url }) === researchItemKey({ kind: "source", url: reportUrl }));
+  const entries = existing?.recordedStatistics ?? [];
+  const id = draft?.id || `figure-${now}-${entries.length}`;
+  const statistic = normalizeRecordedStatistic({ ...draft, id });
+  if (!statistic) throw new Error("Enter what the figure measures and the value given in the report.");
+  if (draft?.id && !entries.some((entry) => entry.id === id)) throw new Error("This figure is no longer in your saved sources.");
+  if (!draft?.id && entries.length >= RECORDED_STATISTIC_LIMIT) throw new Error(`A report can have up to ${RECORDED_STATISTIC_LIMIT} figures.`);
+
+  if (!existing) return addResearchItem(current, {
+    kind: "source", title: reportTitle, url: reportUrl, sourceRecord: { type: "Report" }, recordedStatistics: [statistic],
+  }, now);
+  if (!draft?.id) {
+    let suffix = entries.length;
+    while (entries.some((entry) => entry.id === statistic.id)) statistic.id = `figure-${now}-${++suffix}`;
+  }
+  return {
+    ...current,
+    trail: current.trail.map((item) => item.id === existing.id ? {
+      ...item,
+      recordedStatistics: draft?.id ? entries.map((entry) => entry.id === id ? statistic : entry) : [...entries, statistic],
+    } : item),
+  };
+}
+
+export function removeRecordedStatistic(workspace, sourceId, statisticId) {
+  const current = normalizeResearchWorkspace(workspace);
+  return normalizeResearchWorkspace({ ...current, trail: current.trail.map((item) => item.id === sourceId
+    ? { ...item, recordedStatistics: item.recordedStatistics?.filter((entry) => entry.id !== statisticId) } : item) });
+}
+
 export function filterSavedSources(items, query = "", status = "all") {
   const terms = String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
   return items.filter(isSavedSource).filter((item) => (status === "all" || item.status === status)
     && terms.every((term) => [item.title, item.sourceRecord?.author, item.sourceRecord?.containerTitle, item.notes,
-      ...normalizeEvidenceEntries(item.evidenceEntries).flatMap((entry) => [entry.claim, entry.passage, entry.location, entry.limitations])].filter(Boolean).join(" ").toLowerCase().includes(term)));
+      ...normalizeEvidenceEntries(item.evidenceEntries).flatMap((entry) => [entry.claim, entry.passage, entry.location, entry.limitations]),
+      ...recordedStatisticNotes(item.recordedStatistics)].filter(Boolean).join(" ").toLowerCase().includes(term)));
 }
 
 /** Save a student's reading notes without duplicating the work or replacing its other fields. */
@@ -382,6 +461,8 @@ export function sourceForResearchItem(item) {
   const source = { ...normalizeSourceRecord(item?.sourceRecord || item), title: textValue(item?.title), url: safeUrl(item?.url) };
   const evidenceEntries = normalizeEvidenceEntries(item?.evidenceEntries);
   if (evidenceEntries.length) source.evidenceEntries = evidenceEntries;
+  const recordedStatistics = normalizeRecordedStatistics(item?.recordedStatistics);
+  if (recordedStatistics.length) source.recordedStatistics = recordedStatistics;
   if (source.identityCheck && item?.imported) source.identityCheck = normalizeIdentityCheck(source.identityCheck, { imported: true });
   return source;
 }
@@ -478,18 +559,29 @@ export function mergeWorkspaceImport(workspace, imported, now = Date.now()) {
   const current = normalizeResearchWorkspace(workspace);
   const incoming = normalizeResearchWorkspace(imported);
   const existingItems = new Set(current.trail.map(researchItemKey));
+  const incomingByKey = new Map(incoming.trail.map((item) => [researchItemKey(item), item]));
   const existingSearches = new Set(current.searchHistory.map((item) => item.key));
   const addedItems = incoming.trail.filter((item) => !existingItems.has(researchItemKey(item)));
   const addedSearches = incoming.searchHistory.filter((item) => !existingSearches.has(item.key));
   if (current.trail.length + addedItems.length > WORKSPACE_MAX_ITEMS || current.searchHistory.length + addedSearches.length > WORKSPACE_MAX_ITEMS) throw new Error("Import would exceed 100 saved items or searches. Remove unused items or import into a new chat.");
   const hasBrief = ASSIGNMENT_FIELDS.some((key) => current.assignment[key].trim());
   const assignment = hasBrief ? current.assignment : { ...incoming.assignment, enabled: false };
+  let addedFigures = 0;
+  const updatedItems = current.trail.map((item) => {
+    const incomingFigures = incomingByKey.get(researchItemKey(item))?.recordedStatistics;
+    if (!incomingFigures?.length) return item;
+    const currentFigures = item.recordedStatistics || [];
+    const figures = uniqueBy([...currentFigures, ...incomingFigures], (entry) => entry.id);
+    if (figures.length > RECORDED_STATISTIC_LIMIT) throw new Error(`Import would exceed ${RECORDED_STATISTIC_LIMIT} figures for "${item.title}". Import into a new chat to keep both sets of figures.`);
+    addedFigures += figures.length - currentFigures.length;
+    return { ...item, recordedStatistics: figures };
+  });
   const merged = {
     assignment,
-    trail: [...current.trail, ...addedItems.map((item, index) => normalizeTrailItem({ ...item, id: `import-${now}-${index}`, imported: true, evidenceEntries: normalizeEvidenceEntries(item.evidenceEntries, { imported: true }) }))],
+    trail: [...updatedItems, ...addedItems.map((item, index) => normalizeTrailItem({ ...item, id: `import-${now}-${index}`, imported: true, evidenceEntries: normalizeEvidenceEntries(item.evidenceEntries, { imported: true }) }))],
     searchHistory: [...current.searchHistory, ...addedSearches.map((entry, index) => ({ ...entry, id: entry.id }))],
   };
-  return { workspace: merged, addedItems: addedItems.length, addedSearches: addedSearches.length, skippedDuplicates: incoming.trail.length + incoming.searchHistory.length - addedItems.length - addedSearches.length, keptExistingBrief: hasBrief };
+  return { workspace: merged, addedItems: addedItems.length, addedSearches: addedSearches.length, addedFigures, skippedDuplicates: incoming.trail.length + incoming.searchHistory.length - addedItems.length - addedSearches.length, keptExistingBrief: hasBrief };
 }
 
 export function assignmentContext(assignment) {
@@ -522,6 +614,7 @@ export function workspaceToMarkdown(workspace, topic = "Research topic") {
       if (item.detail) lines.push(`  - ${item.detail}`);
       if (item.notes) lines.push(`  - Notes: ${item.notes}`);
       for (const note of evidenceEntryNotes(item.evidenceEntries)) lines.push(`  - ${note.replace(/\n/g, "\n    ")}`);
+      for (const note of recordedStatisticNotes(item.recordedStatistics)) lines.push(`  - ${note}`);
       if (item.citation) lines.push(`  - Citation details: ${item.citation}`);
       const source = sourceForResearchItem(item);
       const provider = source.sourceProvider || source.provenance?.provider;

@@ -15,6 +15,7 @@ import {
   recommendResources,
 } from "../config/researchAgent.js";
 import { liveSearchQueries } from "../server/liveSearchQueries.js";
+import { marketResearchRoute } from "../config/marketResearch.js";
 
 const cases = [
   {
@@ -522,4 +523,53 @@ test("political leadership psychology repairs wording and produces several sourc
   assert.match(catalogQueries[0], /authoritarian leaders/i);
   assert.match(catalogQueries.join(" "), /political leaders|dark triad/i);
   assert.doesNotMatch(catalogQueries.join(" "), /dominate countries|the psychology powerful/i);
+});
+
+
+test("market questions lead with an appropriate report or data link, without replacing explicit scholarly searches", () => {
+  const cases = [
+    ["What is the U.S. market size for used college textbooks?", "industry", "ibisworld", /used.*college.*textbooks/i],
+    ["Show reports on the U.S. online used-textbook market in 2024", "industry", "ibisworld", /online.*used-textbook/i],
+    ["How many US students study abroad each year?", "statistics", "open-doors", /study.*abroad.*students/i],
+    ["What drives adoption of wearable fitness technology?", "consumer", "mintel", /wearable.*fitness.*technology/i],
+    ["Why do young adults skip sunscreen?", "consumer", "mintel", /sunscreen/i],
+  ];
+  for (const [topic, kind, resourceId, searchTerm] of cases) {
+    const plan = buildResearchPlan(topic);
+    assert.equal(plan.modeId, "data");
+    assert.equal(plan.recommendations[0].id, resourceId);
+    const route = marketResearchRoute(plan.researchSpec);
+    assert.equal(route?.kind, kind);
+    assert.equal(route?.href, plan.recommendations[0].accessUrl);
+    assert.match(plan.searchTerms[0], searchTerm);
+    assert.equal(plan.validation.valid, true);
+  }
+
+  const scholarly = buildResearchPlan("Find peer-reviewed studies on sunscreen use among U.S. athletes versus non-athletes", 5, "auto", "data");
+  assert.equal(scholarly.modeId, "scholarly");
+  assert.equal(scholarly.researchSpec.sourceRequirements.peerReviewed, true);
+  assert.equal(marketResearchRoute(scholarly.researchSpec), null);
+  assert.match(scholarly.searchTerms[0], /sunscreen/i);
+});
+
+test("US variants normalize through market searches and updated follow-up geography controls routing", () => {
+  const variants = ["U.S.", "US", "United States"];
+  const plans = variants.map((place) => buildResearchPlan(`How many ${place} students travel abroad?`));
+  for (const plan of plans) {
+    assert.equal(plan.researchSpec.facets.geography, "United States");
+    assert.equal(plan.recommendations[0].id, "open-doors");
+    assert.equal(plan.searchTerms[0], plans[0].searchTerms[0]);
+  }
+  const next = buildResearchPlan("Change geography to China", 5, "auto", "data", {
+    previousResearchSpec: plans[0].researchSpec,
+  });
+  assert.equal(next.researchSpec.facets.geography, "China");
+  assert.equal(next.recommendations[0].id, "statista");
+  assert.match(next.searchTerms[0], /China/);
+  assert.doesNotMatch(next.searchTerms[0], /United States/);
+  for (const place of variants) {
+    const followup = buildResearchPlan(place, 5, "auto", "data", { previousResearchSpec: next.researchSpec });
+    assert.equal(followup.researchSpec.facets.geography, "United States");
+    assert.equal(followup.recommendations[0].id, "open-doors");
+  }
 });

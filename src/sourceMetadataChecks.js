@@ -1,3 +1,5 @@
+import { canonicalGeography, normalizeGeographyAbbreviations } from "../config/geography.js";
+
 // Conservative descriptions of provider metadata, not assessments of findings.
 // Absence of a cue is unknown. Only explicit contradictions justify exclusion.
 const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
@@ -255,30 +257,68 @@ export function sourcePeriodCheck(source, timePeriod, publicationYear) {
       : `Confirm coverage of the requested subject period (${timePeriod}). ${ranges.length ? "The provider describes an overlapping period, but metadata alone does not establish coverage of the whole request." : "Publication date alone does not establish the period studied."}` };
 }
 
-/** Geography must describe this work's setting, not an affiliation or background citation. */
+const COUNTRY_NAMES = [
+  "australia", "bangladesh", "brazil", "canada", "china", "france", "germany",
+  "india", "japan", "kenya", "mexico", "new zealand", "south africa", "united kingdom", "united states",
+];
+
+function geoText(text) {
+  return normalized(normalizeGeographyAbbreviations(text));
+}
+
+function geographyAliases(geography) {
+  const place = geoText(canonicalGeography(geography));
+  return {
+    "united kingdom": ["united kingdom", "great britain", "britain", "uk", "u.k."],
+    "north carolina": ["north carolina", "nc"],
+  }[place] || [place];
+}
+
+function placePattern(places) {
+  return places.map((place) => place.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+}
+
+function studyLocation(places, tail = "(?=$|[\\s,.;:!?])") {
+  return new RegExp(`\\b(?:in|across|within|from|throughout)\\s+(?:the\\s+)?(?:(?:coastal|rural|urban|northern|southern|eastern|western|central)\\s+){0,2}(?:${placePattern(places)})${tail}`, "i");
+}
+
+function geographyStatements(source) {
+  // Keep abbreviation punctuation in the original snippet.
+  return sourceMetadataText(source).split(/(?<!\bU\.[SK]\.)(?<!\bU\.S\.A\.)(?<=[.!?;])\s+/i);
+}
+
+/** Geography must describe this work's setting, rather than an affiliation or background citation. */
 export function sourceGeographyCheck(source, geography) {
   if (!clean(geography)) return null;
-  const requested = normalized(geography);
-  const aliases = {
-    "united states": ["united states", "united states of america", "usa", "u.s.", "u.s.a."],
-    "united kingdom": ["united kingdom", "uk", "u.k."],
-    uk: ["united kingdom", "uk", "u.k."],
-    "north carolina": ["north carolina", "nc"],
-  }[requested] || [requested];
-  const place = aliases.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const location = new RegExp(`\\b(?:in|across|within|from|throughout)\\s+(?:the\\s+)?(?:(?:coastal|rural|urban|northern|southern|eastern|western|central)\\s+){0,2}(?:${place})(?=$|[\\s,.;:])`, "i");
-  const title = normalized(source.title);
-  const own = sourceMetadataText(source).split(/(?<=[.!?;])\s+/).filter((original) => {
-    const clause = studyClause(original);
+  const aliases = geographyAliases(geography);
+  const location = studyLocation(aliases);
+  const attributableLocation = new RegExp(`\\b(?:${placePattern(aliases)}) (?:based (?:in |at )?|(?:college |university )?(?:students?|participants?|consumers?|residents?|schools?|markets?)\\b)`, "i");
+  const namesRequestedPlace = new RegExp(`\\b(?:${placePattern(aliases)})(?=$|[\\s,.;:!?])`, "i");
+  const title = clean(source.title);
+  const own = geographyStatements(source).filter((original) => {
+    const clause = studyClause(geoText(original));
     return /^(?:we (?:analy[sz]ed|examined|studied|recruited|surveyed|interviewed|collected|used|compared)|(?:this|our|the present|the current) (?:study|paper|research|analysis)\b|(?:the |our )?(?:sample|participants|data)\b)/.test(clause)
       && !AMBIGUOUS_STUDY_DESCRIPTION.test(clause)
-      && !/\b(?:background|previous studies|earlier studies|affiliation|author address)\b/.test(clause);
+      && !/\b(?:background|affiliation|author address|reference to)\b/.test(clause);
   });
-  const passage = !/\b(?:protocol|proposal|future research)\b/.test(title) && location.test(title) ? clean(source.title)
-    : own.find((statement) => location.test(normalized(statement)));
-  return { id: "geography", label: "Study geography", status: passage ? "meets" : "unverified",
+  const passages = [/\b(?:protocol|proposal|future research)\b/.test(geoText(title)) ? "" : title, ...own].filter(Boolean);
+  const passage = passages.find((statement) => location.test(geoText(statement)) || attributableLocation.test(geoText(statement)));
+  // Only a distinct named country, in the work's scope position, can conflict.
+  // Any requested place mentioned elsewhere keeps ambiguous comparisons open.
+  const requested = geoText(canonicalGeography(geography));
+  const canConflict = COUNTRY_NAMES.includes(requested)
+    && !namesRequestedPlace.test(geoText([title, sourceMetadataText(source)].join(" ")));
+  const otherCountries = COUNTRY_NAMES.filter((country) => country !== requested).flatMap(geographyAliases);
+  const conflictingLocation = studyLocation(otherCountries, "(?=\\s*(?:[.!?;:]|$))");
+  const conflict = canConflict && passages.find((statement) => {
+    const scope = geoText(statement);
+    return conflictingLocation.test(scope) && !AMBIGUOUS_STUDY_DESCRIPTION.test(scope)
+      && !/\b(?:compar\w*|cross national|multinational|international|worldwide|global|multiple countries|import\w*|export\w*|refer\w*|impact of)\b/.test(scope);
+  });
+  return { id: "geography", label: "Study geography", status: passage ? "meets" : conflict ? "mismatch" : "unverified",
     detail: passage ? `The provider title or study description places this work in the requested geography (${geography}): “${clean(passage).slice(0, 260)}”. Verify its coverage in the source.`
-      : `The metadata does not establish the requested study geography (${geography}). Background mentions, affiliations, and subject tags alone do not confirm coverage.` };
+      : conflict ? `The provider describes a different study setting from ${geography}: “${clean(conflict).slice(0, 260)}”.`
+        : `The metadata does not establish the requested study geography (${geography}). Background mentions, affiliations, and subject tags alone do not confirm coverage.` };
 }
 
 /** Do not join a population from one country/substudy to another country's name. */
@@ -291,10 +331,10 @@ export function sourcePopulationGeographyCheck(source, population, geography) {
         : new RegExp(`\\b${requested.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?\\b`);
   const candidates = [
     { title: source.title || "" },
-    ...sourceMetadataText(source).split(/(?<=[.!?;])\s+/).map((abstractText) => ({ abstractText })),
+    ...geographyStatements(source).map((abstractText) => ({ abstractText })),
   ];
   const passage = candidates.find((span) => {
-    const text = normalized(span.title || span.abstractText);
+    const text = geoText(span.title || span.abstractText);
     if (!popPattern.test(text) || /\b(?:previous|prior|earlier|background|teachers of|caregivers of|parents of)\b/.test(text)) return false;
     // A semicolon or clause listing distinct samples cannot be interpreted as
     // one population/location pair simply because both terms occur nearby.
@@ -305,8 +345,7 @@ export function sourcePopulationGeographyCheck(source, population, geography) {
     // grammar avoids linking women in Burkina Faso to an earlier Bangladesh.
     const relation = tail.match(/^[\s\S]{1,100}?\b(?:in|from|across|within|of)\s+(?:the\s+)?(?:(?:coastal|rural|urban|northern|southern|eastern|western|central)\s+){0,2}([^,.;!?]+)/);
     if (!relation) return false;
-    const placeAliases = { "united states": ["united states", "united states of america", "usa", "u.s."], "united kingdom": ["united kingdom", "uk", "u.k."], "north carolina": ["north carolina", "nc"] }[normalized(geography)] || [normalized(geography)];
-    const placeMatches = placeAliases.some((place) => new RegExp(`^${place.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[\\s,.;:])`).test(relation[1]));
+    const placeMatches = new RegExp(`^(?:${placePattern(geographyAliases(geography))})(?=$|[\\s,.;:])`).test(relation[1]);
     return placeMatches
       && (Boolean(span.title) || sourcePopulationCheck(span, population)?.status === "meets");
   });

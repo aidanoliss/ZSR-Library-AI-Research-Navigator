@@ -21,9 +21,10 @@ import {
   normalizeSearchOptionKey,
 } from "../config/researchAgent.js";
 import { researchSpecQuery } from "../config/researchSpec.js";
+import { marketResearchRoute } from "../config/marketResearch.js";
 import { isSavedSource, researchItemKey } from "./researchWorkspace.js";
 import LiveResultsSection from "./SourceResults.jsx";
-import ResultDiscoveryOptions from "./ResultDiscoveryOptions.jsx";
+import ResultDiscoveryOptions, { MarketResearchFirstStep } from "./ResultDiscoveryOptions.jsx";
 import ResearchPeople from "./ResearchPeople.jsx";
 import { ResultWorkspaceHeader, SavedSourcesView } from "./ResultsWorkspace.jsx";
 import { NAVIGATOR_ATTRIBUTION, NAVIGATOR_PROTOTYPE_NOTICE } from "../config/navigatorAttribution.js";
@@ -1420,8 +1421,9 @@ export default function AssistantMessage({
     setShowGap(false);
   }
 
-  const useWorkspace = allowSourceSections && (showCatalogResults || showAgenticSearchPlan || showSearchPrimer);
   const effectiveSpec = researchSpec || agentPlan.researchSpec;
+  const marketRoute = agentPlan.navigationOnly ? null : marketResearchRoute(effectiveSpec);
+  const useWorkspace = allowSourceSections && (marketRoute || showCatalogResults || showAgenticSearchPlan || showSearchPrimer);
   const sourceSection = <LiveResultsSection evidenceNotes={reply.evidence_notes || []} evidenceNotice={reply.evidence_notice || ""} savedItems={savedItems} onSaveSourceNotes={onSaveSourceNotes} liveResults={liveResults} sourceDiscovery={sourceDiscovery} researchSpec={effectiveSpec} followup={isFollowup} onSaveResearchItem={onSaveResearchItem} onRemoveResearchItem={onRemoveResearchItem} onTrackSearch={onTrackSearch} savedResearchItemKeys={savedResearchItemKeys} onRerunInterpretation={isLatest ? onRerunInterpretation : null} onShowStrategy={() => { setRecoveryEditor(true); setResultView("strategy"); setEditorRequest((value) => value + 1); }} onEditRequirements={() => { setRecoveryEditor(false); setResultView("strategy"); setEditorRequest((value) => value + 1); }} onSourceEvent={onSourceEvent} studyEnabled={studyEnabled} />;
 
   return (
@@ -1430,7 +1432,8 @@ export default function AssistantMessage({
         <ResultWorkspaceHeader id={sectionId} view={resultView} onViewChange={setResultView} onEditRequirements={() => setEditorRequest((value) => value + 1)} topic={effectiveSpec?.topic || topic} researchSpec={effectiveSpec} mode={mode} busy={isRefreshing} onSearch={isLatest ? onRerunInterpretation : null} savedCount={savedItems.filter(isSavedSource).length} />
         {effectiveSpec?.searchIntent?.reformulated && <div className="neutral-search-note"><strong>Searching with an open question</strong><p>{effectiveSpec.searchIntent.neutralQuestion}</p><small>{effectiveSpec.searchIntent.explanation} You can edit the search brief in Search strategy.</small></div>}
         <div id={`${sectionId}-panel-results`} className="result-view-panel" role="tabpanel" aria-labelledby={`${sectionId}-tab-results`} hidden={resultView !== "results"} tabIndex={0}>
-          {showCatalogResults ? <div id={`${sectionId}-sources`} tabIndex={-1}>{sourceSection}</div> : <div className="result-plan-empty"><p>Start with the search terms and recommended databases below, or find source leads directly.</p>{isLatest && <button type="button" onClick={() => onFollowup(`Find source leads for ${topic}`)}>Find sources</button>}</div>}
+          {marketRoute && <MarketResearchFirstStep route={marketRoute} spec={effectiveSpec} onTrackSearch={onTrackSearch} onOpenResearch={onOpenSavedSources} />}
+          {showCatalogResults ? <div id={`${sectionId}-sources`} tabIndex={-1}>{sourceSection}</div> : !marketRoute && <div className="result-plan-empty"><p>Start with the search terms and recommended databases below, or find source leads directly.</p>{isLatest && <button type="button" onClick={() => onFollowup(`Find source leads for ${topic}`)}>Find sources</button>}</div>}
           <SearchCoverage discovery={sourceDiscovery} plan={agentPlan} onRetry={isLatest && onRerunInterpretation ? () => onRerunInterpretation(`Search for sources on: ${effectiveSpec.topic}`, { researchSpec: effectiveSpec, mode: effectiveSpec.mode, changes: [{ label: "Coverage", after: "Retry provider searches" }] }) : null} onShowDatabases={() => document.getElementById(`${sectionId}-databases`)?.focus()} />
           <ResultDiscoveryOptions id={sectionId} spec={effectiveSpec} plan={agentPlan} onTrackSearch={onTrackSearch} />
           {isLatest && <ResearchPeople researchSpec={effectiveSpec} />}

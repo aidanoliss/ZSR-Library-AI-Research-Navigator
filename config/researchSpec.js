@@ -1,3 +1,5 @@
+import { canonicalGeography, normalizeGeographyAbbreviations } from "./geography.js";
+import { marketResearchIntent, marketResearchSubject } from "./marketResearch.js";
 import { normalizePlannerContext } from "./plannerContext.js";
 import { DEFAULT_MODE_ID } from "./libraryLinks.js";
 import { DEFAULT_SUBJECT_FOCUS_ID, SUBJECT_FOCUSES, resolveSubjectFocus } from "./subjectFocus.js";
@@ -202,6 +204,8 @@ export function inferExplicitModeRequest(text, fallback = DEFAULT_MODE_ID) {
   const value = requestBody(text).replace(/^(?:an?|the|some|recent|introductory)\s+/i, "");
   // Preserve an explicitly selected non-default mode. The default scholarly
   // setting may be refined only by unmistakable source-type language.
+  const explicitScholarly = /\b(?:peer[- ]reviewed|scholarly (?:sources?|research|articles?|studies)|(?:journal|research) articles?|systematic reviews?|meta[- ]analys(?:is|es)|randomi[sz]ed controlled trials?)\b/i.test(value);
+  if (fallback === "data" && explicitScholarly) return "scholarly";
   if (fallback && fallback !== DEFAULT_MODE_ID) return fallback;
   const knownItem = extractKnownItemRequest(text);
   if (knownItem?.kind === "book") return "books";
@@ -215,6 +219,7 @@ export function inferExplicitModeRequest(text, fallback = DEFAULT_MODE_ID) {
   if (/^(?:compare|contrast)\b/i.test(value) && /\b(?:newspaper coverage|press coverage|news reports?)\b/i.test(value) && !/\b(?:studies|research|scholarly|peer[- ]reviewed|journal articles?)\b/i.test(value)) return "news";
   if (/^(?:(?:primary|original|raw|open|public|longitudinal|historical)\s+)*(?:datasets?|data sets?|statistics?|market data|survey data|numerical data)\b/i.test(value)) return "data";
   if (/^(?:company financials?|financial statements?|annual reports?|10-k|revenue and debt)\b/i.test(value)) return "data";
+  if (marketResearchIntent(value)) return explicitScholarly ? "scholarly" : "data";
   if (/\b(?:market research|market growth|brand positioning|consumer preferences?|rolex|luxury watches?|energy drinks?)\b/i.test(value) &&
       !/\b(?:peer[- ]reviewed|scholarly|journal articles?)\b/i.test(value)) return "data";
   if (/^(?:(?:sources?|research)\s+for\s+(?:an?|the)\s+)?(?:policy memo|legal sources?|case law|statutes?|court decisions?)\b/i.test(value)) return "legal-policy";
@@ -244,7 +249,7 @@ export function compactScopeRefinement(text) {
   const value = clean(text).replace(/[?.!]+$/, "").replace(/^(?:only\s+)?(?:in|among)\s+/i, "");
   const population = /^(?:children|child|pediatric|adolescents?|teenagers?|teens?|youth|young people|undergraduates?|college students?|university students?|first[- ]year (?:college |university |undergraduate )?students?|older adults?|elderly|aging population|adults?|women)$/i.test(value) ? populationFacet(value) : "";
   const geography = geographyFacet(value);
-  return { population, geography: geography && (normalizedFacetKey(geography) === normalizedFacetKey(value) || /^(?:US|U\.S\.|UK)$/i.test(value)) ? geography : "" };
+  return { population, geography: geography && normalizedFacetKey(geography) === normalizedFacetKey(canonicalGeography(value)) ? geography : "" };
 }
 
 function timeFacet(text) {
@@ -257,10 +262,10 @@ function timeFacet(text) {
 }
 
 function geographyFacet(text) {
-  if (/\bUS\b/.test(text)) return "United States";
-  return clean(
-    text.match(/\b(?:by country|countries)\b/i)?.[0]?.replace(/^by\s+/i, "") ||
-    text.match(/\b(?:United States|U\.S\.|North Carolina|Europe|European Union|Global South|Latin America|Africa|Asia|Canada|Great Britain|Britain|United Kingdom|UK|Bangladesh|India|China|Australia|New Zealand|Germany|France|Brazil|Kenya|South Africa|Mexico|Japan|rural communities|urban communities)\b/i)?.[0] || ""
+  const input = normalizeGeographyAbbreviations(text);
+  return canonicalGeography(
+    input.match(/\b(?:by country|countries)\b/i)?.[0]?.replace(/^by\s+/i, "") ||
+    input.match(/\b(?:United States(?: of America)?|North Carolina|Europe|European Union|Global South|Latin America|Africa|Asia|Canada|Great Britain|Britain|United Kingdom|UK|Bangladesh|India|China|Australia|New Zealand|Germany|France|Brazil|Kenya|South Africa|Mexico|Japan|rural communities|urban communities)\b/i)?.[0] || ""
   );
 }
 
@@ -579,10 +584,13 @@ function genericConcepts(query) {
 function extractConcepts(query) {
   const { topicText } = topicalRequest(query);
   const date = subjectDateScope(topicText);
-  const body = researchTopicBody(date ? topicText.replace(date.text, " ") : topicText);
-  // US is normalized to the United States facet. Remove that already-retained
-  // abbreviation before phrase matching so "large US cities" retains its scale.
-  const value = clean(geographyFacet(query) === "United States" ? body.replace(/\bUS\b/g, " ") : body);
+  const subject = requestBody(date ? topicText.replace(date.text, " ") : topicText);
+  const body = researchTopicBody(marketResearchSubject(subject, marketResearchIntent(subject)));
+  // Keep geography in the facet without requiring a second duplicate concept.
+  const value = clean(geographyFacet(query) === "United States" && !/\b(?:compar\w*|contrast\w*|versus|vs)\b/i.test(query)
+    ? body.split(/(["“][^"”]*["”])/g).map((part, index) => index % 2 ? part
+      : part.replace(/\b(?:(?:(?:in|across|within|throughout|from|of|for)\s+)?(?:the\s+)?)United States(?: of America)?(?:['’]s)?\b/gi, " ")).join("")
+    : body);
   // Match exact spans. A vocabulary match may replace its own words but must
   // never consume neighboring words or hide another overlapping concept.
   const quotedSpans = [...value.matchAll(/["“]([^"”]{2,300})["”]/g)].map((match, index) => ({
@@ -784,7 +792,7 @@ export function buildResearchSpec(
     // compiler owns their grouping; a first-population facet would undo OR.
     population: scope.population || (concepts.filter((concept) => CANONICAL_CONCEPTS.some((entry) => entry.id === concept.id && entry.facet === "population")).length > 1
       ? "" : populationFacet(facetText)),
-    geography: scope.geography || geographyFacet(facetText),
+    geography: canonicalGeography(scope.geography || geographyFacet(facetText)),
     timePeriod: scope["study period"] || timeFacet(stripSourceRequirementText(facetText)),
     method: include.join("; "),
     documentType: sourceContract.label,
@@ -884,7 +892,7 @@ export function mergeSuppliedResearchSpec(baseSpec, supplied) {
   const hasPublicationFacet = facetRequirements.publicationYearFrom !== null || facetRequirements.publicationYearTo !== null;
   const facets = {
     population: facet("population", baseSpec.facets.population),
-    geography: facet("geography", baseSpec.facets.geography),
+    geography: canonicalGeography(facet("geography", baseSpec.facets.geography)),
     timePeriod: hasPublicationFacet ? "" : facet("timePeriod", baseSpec.facets.timePeriod),
     method: facet("method", baseSpec.facets.method),
     documentType: facet("documentType", contract.label) || contract.label,
@@ -989,7 +997,7 @@ export function applyAssistedInterpretation(baseSpec, fragment, { reasons = [], 
   const facets = {
     ...baseSpec.facets,
     population: sides.length === 2 ? "" : population || baseSpec.facets.population,
-    geography: bounded(fragment.geography, 80) || baseSpec.facets.geography,
+    geography: canonicalGeography(bounded(fragment.geography, 80) || baseSpec.facets.geography),
   };
   const spec = {
     ...baseSpec,
@@ -1171,7 +1179,7 @@ export function continueResearchSpec(baseSpec, previousSpec, latestText = "", co
   const facets = {
     ...previous.facets,
     ...(requestedPopulation ? { population: requestedPopulation } : {}),
-    ...(requestedGeography ? { geography: requestedGeography } : {}),
+    ...(requestedGeography ? { geography: canonicalGeography(requestedGeography) } : {}),
     ...(requestedPeriod ? { timePeriod: requestedPeriod } : {}),
     method: include.join("; "),
     documentType: baseSpec.sourceContract.label,

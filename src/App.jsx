@@ -21,7 +21,7 @@ import HandoffModal from "./HandoffModal.jsx";
 import ResearchWorkspace from "./ResearchWorkspace.jsx";
 import { LocalStudyPanel } from "./ResultsWorkspace.jsx";
 import { createSearchMetricsSession } from "./searchMetrics.js";
-import { searchRunStatus } from "./resultSearch.js";
+import { previewFollowupScope, searchRunStatus } from "./resultSearch.js";
 import { chatFailureMessage, requestChatReply } from "./chatTransport.js";
 import { submittedResearchTopicContext } from "./conversationContext.js";
 import { conversationToMarkdown, downloadText } from "./exportPlan.js";
@@ -910,6 +910,10 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
     () => [...messages].reverse().find((message) => message.role === "assistant" && message.researchSpec)?.researchSpec || null,
     [messages]
   );
+  const followupScope = useMemo(() => {
+    if (!hasConversation || workspaceView !== "search" || loading || followupIntent(input) === "more-search-terms") return null;
+    return previewFollowupScope(input, researchSpecForFollowup(latestResearchSpec, messages), mode, assignmentContext(researchWorkspace.assignment));
+  }, [hasConversation, workspaceView, loading, input, latestResearchSpec, messages, mode, researchWorkspace.assignment]);
   const availableChatSources = useMemo(() => mergeChatSources(
     [...messages].reverse().flatMap((message) => message.liveResults || []),
     chatSources,
@@ -1779,6 +1783,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
 
             <textarea
               id="followup-input"
+              aria-describedby={followupScope ? "followup-scope-preview" : undefined}
               ref={inputRef}
               value={input}
               onChange={handleInputChange}
@@ -1787,6 +1792,10 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
               rows={1}
             />
             {loading && !input.trim() ? <button type="button" className="composer-stop" onClick={() => { setQueuedFollowup(null); cancelRequest(); }} aria-label="Stop search"><span aria-hidden="true">■</span></button> : <button type="submit" disabled={!input.trim()} aria-label={loading ? "Queue follow-up" : "Send follow-up"}>{Icon.arrowUp}</button>}
+            {followupScope && <details className="composer-scope-preview" id="followup-scope-preview">
+              <summary>{followupScope.continues ? "Follow-up · preview scope" : "New topic · preview scope"}</summary>
+              <p><strong>{followupScope.topic}</strong>{followupScope.scope.length > 0 && <span>{followupScope.scope.join("  •  ")}</span>}</p>
+            </details>}
           </form>
           </section>
           </div>

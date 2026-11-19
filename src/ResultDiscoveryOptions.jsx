@@ -1,17 +1,56 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { compileResourceQuery } from "../config/queryCompiler.js";
 import { fillTemplate } from "../config/libraryLinks.js";
-import { buildResultQueryOptions, resultQueryFilters, resultDatabaseRecommendations, resultSearchVocabulary } from "./resultDiscovery.js";
+import { buildMarketSearchPhrase, buildResultQueryOptions, resultQueryFilters, resultDatabaseRecommendations, resultSearchVocabulary } from "./resultDiscovery.js";
+import "./marketResearchFirstStep.css";
 
 function CopyQuery({ query, label = "Copy query" }) {
   const [status, setStatus] = useState("");
   return <div className="result-query-copy">
-    <button type="button" onClick={async () => {
+    <button type="button" disabled={!query.trim()} onClick={async () => {
       try { await navigator.clipboard.writeText(query); setStatus("Copied. Paste into the database search box."); }
       catch { setStatus("Select the query text to copy it manually."); }
     }} aria-label={label}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Copy query</button>
     <span role="status">{status}</span>
   </div>;
+}
+
+const MARKET_EVIDENCE_CHECKS = {
+  industry: "Find the report’s industry definition, geography, data year, and unit. If the report covers a larger industry, label it as a broader category when you use its figures.",
+  statistics: "Look for the original publisher, data year, geography, and population. For a percentage, check who or what was counted in the denominator.",
+  consumer: "Check the survey sample, age or customer segment, geography, and fieldwork dates. Read the survey question when it is available.",
+};
+
+function MarketSearchHandoff({ route, initialQuery, onTrackSearch, onOpenResearch }) {
+  const id = useId();
+  const [query, setQuery] = useState(initialQuery);
+  const isTableCollection = route.id === "open-doors";
+  return <section className="market-research-first-step" aria-labelledby={`${id}-title`}>
+    <div className="market-route-intro">
+      <h3 id={`${id}-title`}>Start with {route.name}</h3>
+      <p>{route.rationale}</p>
+      <a className="market-route-open" href={route.href} target="_blank" rel="noopener noreferrer" onClick={() => onTrackSearch?.({ kind: "opened-resource", query: query.trim() || route.name, tool: route.name, url: route.href })}>
+        Open {route.name} <span aria-hidden="true">↗</span>
+      </a>
+      {route.access && <p className="market-route-access">{route.access}</p>}
+    </div>
+    <div className="market-route-query">
+      <label htmlFor={`${id}-query`}>{isTableCollection ? "Terms to look for" : "Search phrase to try"}</label>
+      <textarea id={`${id}-query`} rows={2} value={query} aria-describedby={`${id}-hint`} onChange={(event) => setQuery(event.target.value)} />
+      <p id={`${id}-hint`}>{isTableCollection ? "Open the collection to choose a table and academic year." : `Edit or copy these terms, then run the search in ${route.name}.`}</p>
+      <CopyQuery key={query} query={query.trim()} label={`Copy query for ${route.name}`} />
+    </div>
+    <details className="market-route-preview">
+      <summary>Preview what to look for</summary>
+      <p>{MARKET_EVIDENCE_CHECKS[route.kind]}</p>
+      {onOpenResearch && <button type="button" className="market-route-record" onClick={onOpenResearch}>Record a figure in My research</button>}
+    </details>
+  </section>;
+}
+
+export function MarketResearchFirstStep({ route, spec, onTrackSearch, onOpenResearch }) {
+  const query = buildMarketSearchPhrase(spec);
+  return <MarketSearchHandoff key={`${route.href}:${query}`} route={route} initialQuery={query} onTrackSearch={onTrackSearch} onOpenResearch={onOpenResearch} />;
 }
 
 export default function ResultDiscoveryOptions({ id, spec, plan, onTrackSearch }) {

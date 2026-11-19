@@ -1,3 +1,4 @@
+import { MARKET_RESOURCES, marketResearchResourceIds } from "./marketResearch.js";
 import { extractDoiIdentifier } from "./sourceIdentifiers.js";
 import { DEFAULT_SUBJECT_FOCUS_ID, resolveSubjectFocus } from "./subjectFocus.js";
 import { DEFAULT_MODE_ID } from "./libraryLinks.js";
@@ -335,13 +336,37 @@ const ZSR_RESOURCE_CONFIG_BASE = [
     notes: "Use this first when the user needs the right business database category rather than one article.",
   },
   {
+    id: "ibisworld",
+    name: MARKET_RESOURCES.ibisworld.name,
+    description: "Industry reports with revenue, trends, market share, and major participants.",
+    subjectArea: "Business / Market Research",
+    bestFor: "market sizing, industry growth, revenue, and segment estimates",
+    notBestFor: "individual customer motivations or precise estimates for every niche product",
+    accessUrl: MARKET_RESOURCES.ibisworld.href,
+    tags: ["industry", "market size", "market share", "market growth", "revenue"],
+    priority: 78,
+    notes: "Check industry definitions and the geographic coverage of each report before using its figures.",
+  },
+  {
+    id: "open-doors",
+    name: MARKET_RESOURCES["open-doors"].name,
+    description: "Public IIE data tables on students from U.S. institutions studying abroad.",
+    subjectArea: "Data / Education",
+    bestFor: "U.S. study abroad participation, destinations, duration, and enrollment breakdowns",
+    notBestFor: "consumer spending or unreported study abroad participation",
+    accessUrl: MARKET_RESOURCES["open-doors"].href,
+    tags: ["study abroad", "education abroad", "student mobility"],
+    priority: 75,
+    notes: "Check the academic year and the survey's participant and academic-credit definitions.",
+  },
+  {
     id: "mintel",
-    name: "Mintel Academic",
+    name: MARKET_RESOURCES.mintel.name,
     description: "Consumer market reports and industry insights, when available through ZSR.",
     subjectArea: "Business / Market Research",
     bestFor: "consumer behavior, retail categories, brand positioning, and market trends",
     notBestFor: "peer-reviewed medical studies or legal primary sources",
-    accessUrl: azSearch("Mintel"),
+    accessUrl: MARKET_RESOURCES.mintel.href,
     tags: ["business", "market", "consumer behavior", "retail", "brand", "energy drinks", "rolex"],
     priority: 88,
     notes: "Confirm current access in A-Z Databases; use report terminology rather than brand-only searches.",
@@ -377,7 +402,7 @@ const ZSR_RESOURCE_CONFIG_BASE = [
     subjectArea: "Data / Statistics",
     bestFor: "quick statistics, market-size context, trend charts, and presentation-friendly figures",
     notBestFor: "deep methodology or peer-reviewed evidence by itself",
-    accessUrl: azSearch("Statista"),
+    accessUrl: MARKET_RESOURCES.statista.href,
     tags: ["statistics", "data", "market", "business", "energy drinks", "cost of living"],
     priority: 78,
     notes: "Use as a lead, then verify methodology and original source.",
@@ -1343,15 +1368,17 @@ export function recommendResources(
   query,
   limit = 5,
   subjectFocusId = DEFAULT_SUBJECT_FOCUS_ID,
-  modeId = DEFAULT_MODE_ID
+  modeId = DEFAULT_MODE_ID,
+  suppliedSpec = null
 ) {
   const q = cleanQuery(query);
   const safeLimit = Math.min(5, Math.max(0, Math.floor(Number(limit) || 0)));
   if (!safeLimit) return [];
-  const effectiveModeId = inferExplicitModeRequest(q, modeId);
+  const effectiveModeId = suppliedSpec?.mode || inferExplicitModeRequest(q, modeId);
   const subjectFocus = resolveSubjectFocus(subjectFocusId, q);
   const intents = withSourceModeIntent(classifyResearchIntent(q), effectiveModeId);
   const sourceContract = getSourceModeContract(effectiveModeId);
+  const marketIds = marketResearchResourceIds(suppliedSpec || buildResearchSpec(q, { modeId: effectiveModeId }));
   const profiles = activeProfiles(q);
   const rankingFocus = subjectFocus.id === "interdisciplinary" && profiles.length
     ? { ...subjectFocus, resourceIds: [], keywords: [] }
@@ -1371,7 +1398,8 @@ export function recommendResources(
       filters: [],
       expect: expectForResource(resource),
       caution: resource.notes,
-      nextStep: effectiveModeId === "data" && ["icpsr", "statista"].includes(resource.id)
+      nextStep: marketIds.includes(resource.id) ? MARKET_RESOURCES[resource.id].rationale
+        : effectiveModeId === "data" && ["icpsr", "statista"].includes(resource.id)
         ? "Search the topic in this resource, then inspect the underlying dataset and codebook. Check the geographic unit (for example county rather than state), collection years, variables, sample and reuse terms. Coverage of this specific place is not confirmed."
         : effectiveModeId === "primary" && ["special-collections", "digital-collections"].includes(resource.id)
           ? "Search the topic or creator in collection descriptions and finding aids, then try each requested format separately. Check dates, provenance, who created the item and whose perspective it represents; ask Special Collections about undigitized material."
@@ -1396,6 +1424,9 @@ export function recommendResources(
     if (GENERIC_NAVIGATION_RESOURCE_IDS.has(resource.id)) return false;
     return resourceSupportsMode(resource, effectiveModeId);
   });
+
+  const marketRoutes = marketIds.map((id) => topicEligible.find((resource) => resource.id === id)).filter(Boolean);
+  if (marketRoutes.length > 1) return marketRoutes.slice(0, safeLimit);
 
   const profileOrder = uniq(profiles.flatMap((profile) => profile.resourceIds || []));
   const profileMatches = profileOrder
@@ -1454,7 +1485,7 @@ export function recommendResources(
     : governedModeFamily.slice(0, backfillCount);
   let ordered = effectiveModeId === "scholarly"
     ? [...topical, ...modeBackfill]
-    : [...modeBackfill, ...topical];
+    : [...marketRoutes, ...modeBackfill, ...topical];
   ordered = ordered
     .filter((resource) => {
       if (!resource || seen.has(resource.id)) return false;
@@ -2087,7 +2118,7 @@ export function buildFallbackSearches(
   const used = new Set(excluded);
   const resources = suppliedResources.length
     ? suppliedResources
-    : recommendResources(q, 4, subjectFocusId, researchSpec.mode);
+    : recommendResources(q, 4, subjectFocusId, researchSpec.mode, researchSpec);
   if (strategy.knownItem) {
     const exactQuery = compiledRecovery.canonical;
     const titleOnly = compiledRecovery.broaden;
@@ -2236,7 +2267,7 @@ export function buildResearchPlan(
     : DEFAULT_SUBJECT_FOCUS_ID;
   const intents = withSourceModeIntent(classifyResearchIntent(q), effectiveModeId);
   const strategy = buildSearchStrategy(q, effectiveFocusId);
-  const rawRecommendations = recommendResources(routingTopic, limit, effectiveFocusId, effectiveModeId);
+  const rawRecommendations = recommendResources(routingTopic, limit, effectiveFocusId, effectiveModeId, researchSpec);
   const assignedRecommendations = assignResourceSearchInstructions(
     rawRecommendations,
     q,

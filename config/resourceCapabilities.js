@@ -110,6 +110,8 @@ export const RESOURCE_CAPABILITIES = Object.freeze({
   socindex: { sourceKinds: [C.SCHOLARLY_ARTICLE], queryDialect: "ebsco", filters: ["peer-reviewed", "population", "subject", "date"] },
   eric: { sourceKinds: [C.SCHOLARLY_ARTICLE, C.PRIMARY_SOURCE], queryDialect: "eric", filters: ["publication-type", "education-level", "peer-reviewed", "date"] },
   "education-source": { sourceKinds: [C.SCHOLARLY_ARTICLE], queryDialect: "ebsco", filters: ["peer-reviewed", "education-level", "subject", "date"] },
+  ibisworld: { sourceKinds: [C.MARKET_REPORT, C.STATISTICS], queryDialect: "market-report", filters: ["industry", "geography", "report-date"] },
+  "open-doors": { sourceKinds: [C.DATASET, C.STATISTICS], queryDialect: "dataset", filters: ["academic-year", "participation", "destination"] },
   mintel: { sourceKinds: [C.MARKET_REPORT, C.STATISTICS], queryDialect: "market-report", filters: ["sector", "geography", "date"] },
   "business-source": { sourceKinds: [C.SCHOLARLY_ARTICLE, C.NEWS, C.MARKET_REPORT], queryDialect: "ebsco", filters: ["source-type", "industry", "date"] },
   mergent: { sourceKinds: [C.DATASET, C.STATISTICS, C.MARKET_REPORT], queryDialect: "company-data", filters: ["company", "industry", "period"] },

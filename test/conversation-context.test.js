@@ -172,7 +172,9 @@ test("population and geography followups update the actual facets while retainin
   const children = followupPlan(previous, "What about children in the United States?");
   assert.equal(children.facets.population, "child*");
   assert.equal(children.facets.geography, "United States");
-  assert.match(researchSpecQuery(children), /vaccines.*autism.*United States.*child\*/);
+  assert.match(researchSpecQuery(children), /vaccines.*autism/);
+  assert.match(researchSpecQuery(children), /child\*/);
+  assert.equal(researchSpecQuery(children).match(/United States/g)?.length, 1);
   assert.equal(isSearchRefinementFollowup("What about children?"), true);
   const adults = followupPlan(children, "Focus on adults instead of children");
   assert.equal(adults.facets.population, "adults");

@@ -54,3 +54,16 @@ test('a comparison with the requested population ranks above generic or combined
   assert.equal(rows[1].matchExplanation.status,'partial');
   assert.equal(assessSourceRelevance(combined,comparison).relationship.status,'combined-approach');
 });
+
+
+test("provider evidence can contradict a national study scope, while missing and affiliation-only geography stay unverified", () => {
+ const marketSpec={mode:"data",facets:{geography:"United States"},concepts:[{id:"wearable",preferredTerm:"wearable fitness technology"}]};
+ const geography=(source)=>assessSourceRequirements(source,marketSpec).checks.find((check)=>check.id==="geography");
+ assert.equal(geography({title:"Wearable fitness technology consumers in China"}).status,"mismatch");
+ assert.equal(geography({title:"Wearable fitness technology",abstractText:"We surveyed fitness tracker users in China."}).status,"mismatch");
+ assert.equal(geography({title:"Wearable fitness technology",abstractText:"We surveyed U.S. consumers about fitness trackers."}).status,"meets");
+ assert.equal(geography({title:"Wearable fitness technology in the US"}).status,"meets");
+ assert.equal(geography({title:"Wearable fitness technology",author:"J. Wang (University in China)",subjects:["China"]}).status,"unverified");
+ assert.equal(geography({title:"Wearable fitness technology",abstractText:"Earlier studies were conducted in China. This paper examines device adoption."}).status,"unverified");
+ assert.equal(geography({title:"Global adoption of wearable fitness technology: results from China"}).status,"unverified");
+});

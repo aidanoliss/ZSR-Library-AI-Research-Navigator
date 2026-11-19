@@ -150,3 +150,37 @@
 
 .research-workspace-drawer .workspace-replay-search { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border: 1px solid #1b1b1b; border-radius: 10px; background: #1b1b1b; color: #fff; font: 600 .875rem/1.4 system-ui, sans-serif; cursor: pointer; }
 .research-workspace-drawer .workspace-replay-search:hover { background: #333; }
+
+.workspace-record-figure {
+  padding: 9px 14px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+  background: #fafaf8;
+}
+.workspace-figure-form { display: grid; gap: 12px; }
+.workspace-figure-help { color: var(--workspace-muted); margin: 4px 0 12px; font-size: .8rem; }
+.research-workspace-drawer .workspace-figure-form .workspace-form-grid { gap: 10px 12px; }
+.workspace-figure-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.research-workspace-drawer .workspace-figure-actions button {
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid #d9dad3;
+  border-radius: 9px;
+  background: #fff;
+  color: #2e3029;
+  font: 600 .78rem/1.3 system-ui, sans-serif;
+}
+.research-workspace-drawer .workspace-figure-actions button:hover { border-color: #a9aa9d; background: #efefeb; }
+.research-workspace-drawer .workspace-figure-actions .workspace-save-figure { border-color: #111; background: #111; color: #fff; }
+.research-workspace-drawer .workspace-figure-actions .workspace-save-figure:hover { background: #30302d; }
+.workspace-figures > .workspace-figure-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.workspace-figures .workspace-figure-list > li { padding: 12px; border: 1px solid var(--workspace-line); border-radius: 10px; background: #fafaf8; overflow-wrap: anywhere; }
+.workspace-figure-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.workspace-figure-heading > strong { font-size: .9rem; }
+.workspace-figure-heading > span { padding: 2px 8px; border-radius: 20px; background: #eeeee9; color: #4c4c45; font-size: .72rem; }
+.workspace-figures .workspace-figure-value { font-size: 1.125rem; color: #20211f; font-weight: 650; }
+.workspace-figure-context { display: grid; gap: 4px 12px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 6px 0 10px; }
+.workspace-figure-context:empty { display: none; }
+.workspace-figure-context > div { min-width: 0; }
+.workspace-figure-context dt { color: var(--workspace-muted); font-size: .72rem; }
+.workspace-figure-context dd { margin: 0; font-size: .78rem; }

@@ -49,3 +49,33 @@ test("prompt refinement retains the full request and adds only user-supplied sco
   assert.match(revised.facets.method, /systematic/i);
   assert.doesNotMatch(researchSpecQuery(revised), /\b(?:Location|Study|method|using)\b/i);
 });
+
+test("a structured refinement preserves scope fields held only in the reviewed brief", async () => {
+  const { refineResearchScope, searchScopeSummary } = await import("../src/resultSearch.js");
+  const current = buildResearchSpec("How does online tutoring compare with in-person tutoring?", {
+    plannerContext: "Population: first-year college students\nGeography: United States\nStudy period: 2015–2020\nPublished since 2021\nPeer-reviewed articles",
+  });
+  const next = refineResearchScope(current, { geography: "Canada" });
+  assert.equal(next.facets.geography, "Canada");
+  assert.equal(next.facets.population, current.facets.population);
+  assert.equal(next.facets.timePeriod, current.facets.timePeriod);
+  assert.deepEqual(next.comparison, current.comparison);
+  assert.deepEqual(next.sourceRequirements, current.sourceRequirements);
+  assert.ok(searchScopeSummary(next).includes("Published since 2021"));
+  assert.ok(searchScopeSummary(next).includes("Study period · 2015–2020"));
+});
+
+test("a follow-up previews the requested change without borrowing filters for a new topic", async () => {
+  const { previewFollowupScope } = await import("../src/resultSearch.js");
+  const current = buildResearchSpec("Find studies on wearable devices", {
+    plannerContext: "Geography: United States\nPopulation: college students\nPublished since 2021",
+  });
+  const next = previewFollowupScope("Change geography to Canada", current, current.mode);
+  assert.equal(next.continues, true);
+  assert.ok(next.scope.includes("Location · Canada"));
+  assert.ok(next.scope.includes("Population · college students"));
+  assert.ok(next.scope.includes("Published since 2021"));
+  const independent = previewFollowupScope("New topic: Ancient Rome trade routes", current, current.mode);
+  assert.equal(independent.continues, false);
+  assert.deepEqual(independent.scope, []);
+});

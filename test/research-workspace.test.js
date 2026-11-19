@@ -6,6 +6,9 @@ import {
   addSearchHistoryEntry,
   assignmentContext,
   createResearchWorkspace,
+  filterSavedSources,
+  saveRecordedStatistic,
+  removeRecordedStatistic,
   normalizeResearchWorkspace,
   workspaceToMarkdown,
 } from "../src/researchWorkspace.js";
@@ -77,6 +80,8 @@ import {
   workspaceToJson,
 } from "../src/researchWorkspace.js";
 import { assignmentProgress, savedSourceDetails } from "../src/workspaceRequirements.js";
+import { serializeRis } from "../src/ris.js";
+import { serializeBibtex } from "../src/bibtex.js";
 
 const providerLead = {
   title: "Adolescent sleep and social media",
@@ -278,4 +283,58 @@ test("saved-source filters search notes and authors without including database o
   assert.equal(filterSavedSources(workspace.trail, "SMITH boston", "use").length, 1);
   assert.equal(filterSavedSources(workspace.trail, "Smith", "promising").length, 0);
   assert.equal(filterSavedSources(workspace.trail).length, 1);
+});
+
+test("a student-recorded figure retains its scope and original report through backup and citation export", () => {
+  const report = { title: "Rural broadband forecast", url: "https://example.org/industry/report" };
+  const figure = {
+    measure: "Households with broadband", value: "74.5", units: "%",
+    period: "FY 2027–2028", population: "Rural households", geography: "North Carolina",
+    basis: "forecast", location: "Table 3",
+  };
+  const workspace = saveRecordedStatistic(createResearchWorkspace(), report, figure, 100);
+  const [item] = workspace.trail;
+  assert.equal(item.url, report.url);
+  assert.equal(item.sourceRecord.type, "Report");
+  assert.equal(sourceForResearchItem(item).researchChatToken, undefined);
+  assert.deepEqual(item.recordedStatistics, [{ id: "figure-100-0", ...figure }]);
+  assert.equal(filterSavedSources(workspace.trail, "table 3 rural").length, 1);
+
+  const exported = parseWorkspaceImport(workspaceToJson(workspace)).workspace;
+  assert.deepEqual(exported.trail[0].recordedStatistics, item.recordedStatistics);
+  const restored = mergeWorkspaceImport(createResearchWorkspace(), exported).workspace;
+  assert.deepEqual(restored.trail[0].recordedStatistics, item.recordedStatistics);
+  assert.match(workspaceToMarkdown(restored), /Student-recorded figure \(check the original\): Households with broadband — 74\.5 % · Forecast · Period: FY 2027–2028 · Population or market: Rural households · Geography: North Carolina · Page or table: Table 3/);
+  assert.match(serializeRis(restored.trail.map(sourceForResearchItem)), /N1  - Student-recorded figure.*Forecast/);
+  assert.match(serializeBibtex(restored.trail.map(sourceForResearchItem)), /note = \{Student-recorded figure.*Forecast/);
+});
+
+test("recording, updating and removing figures leaves the original saved record intact", () => {
+  const report = { title: "Rural broadband forecast", url: "https://example.org/industry/report" };
+  const stored = addResearchItem(createResearchWorkspace(), {
+    ...report, kind: "catalog", notes: "Use the appendix", citation: "Manual citation",
+    sourceRecord: { author: "Agency Example", year: 2025, type: "Report" },
+  }, 50);
+  let workspace = saveRecordedStatistic(stored, { title: "Short title", url: report.url + "/" }, { measure: "Geographic coverage", value: "62", basis: "estimate" }, 100);
+  assert.equal(workspace.trail.length, 1);
+  const [item] = workspace.trail;
+  assert.equal(item.recordedStatistics[0].basis, "unknown");
+  workspace = saveRecordedStatistic(workspace, item, { ...item.recordedStatistics[0], value: "64", basis: "estimated" });
+  assert.equal(workspace.trail[0].recordedStatistics[0].value, "64");
+  assert.equal(workspace.trail[0].recordedStatistics[0].basis, "estimated");
+  const [edited] = workspace.trail;
+  const merged = mergeWorkspaceImport(stored, workspace);
+  assert.equal(merged.addedFigures, 1);
+  assert.deepEqual(merged.workspace.trail[0].recordedStatistics, edited.recordedStatistics);
+  assert.equal(mergeWorkspaceImport(merged.workspace, workspace).addedFigures, 0);
+  workspace = removeRecordedStatistic(workspace, edited.id, edited.recordedStatistics[0].id);
+  assert.deepEqual(workspace.trail[0], stored.trail[0]);
+});
+
+test("student figures require an original web link, a measure, and a reported value", () => {
+  const workspace = createResearchWorkspace();
+  const report = { title: "Example report", url: "https://example.org/report" };
+  assert.throws(() => saveRecordedStatistic(workspace, { ...report, url: "javascript:alert(1)" }, { measure: "Example", value: 0 }), /HTTP or HTTPS/);
+  assert.throws(() => saveRecordedStatistic(workspace, report, { measure: "Example", value: " " }), /the value/);
+  assert.equal(saveRecordedStatistic(workspace, report, { measure: "Example", value: 0 }, 100).trail[0].recordedStatistics[0].value, "0");
 });

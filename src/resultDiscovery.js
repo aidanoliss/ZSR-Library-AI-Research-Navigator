@@ -10,6 +10,15 @@ const termKey = (term) => String(term || "").toLowerCase().replace(/\s+/g, " ").
 const exact = (concept) => concept.exactPhrase === true || /^known-item/.test(concept.source || "") || /^["“].*["”]$/.test(concept.preferredTerm);
 const standard = (concept) => formatResearchTerm(concept.preferredTerm, { exact: exact(concept) });
 
+export function buildMarketSearchPhrase(spec) {
+  const required = (spec?.concepts || []).filter((concept) => concept.required !== false && concept.preferredTerm);
+  if (spec?.comparison || spec?.excludedTerms?.length || spec?.methodRequirements?.include?.length || spec?.methodRequirements?.exclude?.length || spec?.facets?.method || required.some(exact)) {
+    return researchSpecQuery(spec);
+  }
+  const terms = [...required.map((concept) => concept.preferredTerm), spec?.facets?.population, spec?.facets?.geography].filter(Boolean);
+  return [...new Map(terms.map((term) => [termKey(term), term])).values()].join(" ") || spec?.topic || "";
+}
+
 /** These are search suggestions, not claims of equivalence or controlled headings. */
 export function resultSearchVocabulary(spec) {
   if (spec?.knownItem?.title) return [];
