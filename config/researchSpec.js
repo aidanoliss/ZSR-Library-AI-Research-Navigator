@@ -1,5 +1,5 @@
 import { canonicalGeography, normalizeGeographyAbbreviations } from "./geography.js";
-import { marketResearchIntent, marketResearchSubject } from "./marketResearch.js";
+import { ADULT_AGE_RANGE, marketResearchIntent, marketResearchSubject } from "./marketResearch.js";
 import { normalizePlannerContext } from "./plannerContext.js";
 import { DEFAULT_MODE_ID } from "./libraryLinks.js";
 import { DEFAULT_SUBJECT_FOCUS_ID, SUBJECT_FOCUSES, resolveSubjectFocus } from "./subjectFocus.js";
@@ -238,6 +238,8 @@ function contextDisciplines(text, focusId) {
 }
 
 function populationFacet(text) {
+  const ageGroup = text.match(ADULT_AGE_RANGE)?.[0];
+  if (ageGroup && !/\b(?:versus|vs|compar\w*|contrast\w*)\b/i.test(text)) return ageGroup.toLowerCase();
   const firstYear = text.match(/\bfirst[- ]year (?:college |university |undergraduate )?students?\b/i)?.[0];
   if (firstYear) return firstYear.replace(/first year/i, "first-year").toLowerCase();
   if (/\bundergraduates?\b/i.test(text)) return "undergraduates";
@@ -997,7 +999,8 @@ export function applyAssistedInterpretation(baseSpec, fragment, { reasons = [], 
   const sides = comparisonTerms.map((term) => concepts.find((concept) => concept.preferredTerm.toLowerCase() === term)).filter(Boolean);
   const facets = {
     ...baseSpec.facets,
-    population: sides.length === 2 ? "" : population || baseSpec.facets.population,
+    population: sides.length === 2 ? "" : ADULT_AGE_RANGE.test(baseSpec.facets.population)
+      ? baseSpec.facets.population : population || baseSpec.facets.population,
     geography: canonicalGeography(bounded(fragment.geography, 80) || baseSpec.facets.geography),
   };
   const spec = {

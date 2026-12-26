@@ -533,6 +533,11 @@ test("market questions lead with an appropriate report or data link, without rep
     ["How many US students study abroad each year?", "statistics", "open-doors", /study.*abroad.*students/i],
     ["What drives adoption of wearable fitness technology?", "consumer", "mintel", /wearable.*fitness.*technology/i],
     ["Why do young adults skip sunscreen?", "consumer", "mintel", /sunscreen/i],
+    ["How large is the U.S. market for golf simulators in gyms and apartment buildings?", "industry", "ibisworld", /golf simulators/i],
+    ["How big is the U.S. clothing rental market and what was its revenue in 2024?", "industry", "ibisworld", /clothing.*rental/i],
+    ["What percentage of U.S. college students live on campus, off campus or with family?", "statistics", "statista", /campus/i],
+    ["How often do U.S. adults aged 18 to 29 use apps for fitness instruction?", "statistics", "statista", /fitness instruction/i],
+    ["How have purchasing trends for pet technology changed in the United States?", "consumer", "mintel", /pet technology/i],
   ];
   for (const [topic, kind, resourceId, searchTerm] of cases) {
     const plan = buildResearchPlan(topic);

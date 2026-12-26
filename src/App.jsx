@@ -68,8 +68,9 @@ const DEFAULT_FOLDER_ID = "general";
 
 const INITIAL_TOPIC = "";
 const TRY_PROMPTS = [
-  "Sanctions and their impact on authoritarian regimes vs democracies",
-  "Urban tree canopy and neighborhood summer temperatures",
+  { label: "Find studies", icon: "plan", prompt: "How does urban tree cover affect summer temperatures?" },
+  { label: "Size a market", icon: "sources", prompt: "What is the U.S. market size for used college textbooks?" },
+  { label: "Find statistics", icon: "answerSources", prompt: "How many U.S. students study abroad each year?" },
 ];
 
 const FALLBACK_SEARCH_TOOLS = [
@@ -808,6 +809,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const latestResultRef = useRef(null);
+  const searchScrollPosition = useRef(null);
   const pendingResultScroll = useRef(null);
   const toolsMenuRef = useRef(null);
   const requestRef = useRef(null);
@@ -878,6 +880,14 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
     if (!(session.messages || []).length && session.researchChat?.messages?.length) setWorkspaceView("chat");
   }, []);
 
+  function switchResearchView(view) {
+    if (view === workspaceView) return;
+    if (view === "chat") searchScrollPosition.current = window.scrollY;
+    setWorkspaceView(view);
+    const top = view === "chat" ? 0 : searchScrollPosition.current ?? 0;
+    window.requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" }));
+  }
+
   // Scroll only when a new question is asked — not while "Thinking" animates or
   // results stream in, so the page doesn't jump under the reader.
   useEffect(() => {
@@ -891,7 +901,10 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
     pendingResultScroll.current = null;
     const result = latestResultRef.current;
     const outcome = result?.querySelector(".source-empty-state");
-    const target = outcome || (latest.isCorrectionResult ? result : null);
+    // A database recommendation is a valid next step even when the catalog is empty.
+    const handoff = result?.querySelector(".result-view-panel:not([hidden]) .market-research-first-step");
+    const target = handoff ? result.querySelector(".result-workspace-header") || handoff
+      : outcome || (latest.isCorrectionResult ? result : null);
     if (!target || (document.activeElement === inputRef.current && inputRef.current?.value.trim())) return;
     target.scrollIntoView({ block: "start" });
   }, [loading, messages, workspaceView]);
@@ -1554,7 +1567,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
                       onTrackSearch={trackSearch}
                       savedResearchItemKeys={savedResearchItemKeys}
                       savedItems={researchWorkspace.trail}
-                      onOpenSavedSources={() => openWorkspace("trail")}
+                      onOpenSavedSources={(destination) => openWorkspace(destination === "figure" ? "figure" : "trail")}
                       studyEnabled={studyEnabled}
                       onSourceEvent={(type, detail) => { if (message.searchMetricId) studyRef.current.record(type, { ...detail, searchId: message.searchMetricId }); }}
                     />
@@ -1639,7 +1652,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
           <div className="hero-bg" aria-hidden="true" />
           <div className="hero-content">
             <h1><span className="title-zsr">ZSR</span> Research Navigator</h1>
-            <p className="hero-tagline">Find a starting point. Build a search. Keep the sources that matter.</p>
+            <p className="hero-tagline">Find articles, reports and data with Wake Forest’s ZSR Library.</p>
             <div className="prototype-status"><span aria-hidden="true" />Research prototype</div>
           </div>
         </header>
@@ -1650,8 +1663,8 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
           </button>
           <a href={LIBRARY_LINKS.zsrAsk} target="_blank" rel="noopener noreferrer">Ask a librarian</a>
           <div className="research-view-switch" role="group" aria-label="Research workspace">
-            <button id="research-search-button" type="button" aria-pressed={workspaceView === "search"} aria-controls="research-search-view" onClick={() => setWorkspaceView("search")}>Search</button>
-            <button id="research-chat-button" type="button" aria-pressed={workspaceView === "chat"} aria-controls="research-chat-view" onClick={() => setWorkspaceView("chat")}>Research chat <span>AI</span></button>
+            <button id="research-search-button" type="button" aria-pressed={workspaceView === "search"} aria-controls="research-search-view" onClick={() => switchResearchView("search")}>Search</button>
+            <button id="research-chat-button" type="button" aria-pressed={workspaceView === "chat"} aria-controls="research-chat-view" onClick={() => switchResearchView("chat")}>Research chat <span>AI</span></button>
           </div>
           <details className="research-export-menu" ref={toolsMenuRef}>
             <summary>Tools</summary>
@@ -1683,7 +1696,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
             <section className="start-panel">
               <div className="start-intro">
                 <h2>What are you researching?</h2>
-                <p>Type a topic or question. You can refine the search after the first results.</p>
+                <p>Ask a question or choose an example to edit. Include any dates or groups that matter.</p>
               </div>
               <form
                 className="topic-card"
@@ -1708,16 +1721,19 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
                     value={input}
                     onChange={handleInputChange}
                     onKeyDown={handleTextareaKeyDown}
-                    placeholder="e.g. EU renewable energy policy"
+                    placeholder="Enter a research question or topic…"
                     rows={1}
                   />
                   <button type="submit" disabled={!input.trim() || loading} aria-label="Start research"><span className="start-label">Start research</span> {Icon.arrowRight}</button>
                 </div>
                 <div className="try-prompts" aria-label="Quick start prompts">
-                  <span>Try an example:</span>
-                  {TRY_PROMPTS.map((prompt) => (
-                    <button key={prompt} type="button" onClick={() => setInput(prompt)}>
-                      {prompt}
+                  {TRY_PROMPTS.map(({ label, prompt, icon }) => (
+                    <button key={label} type="button" onClick={() => {
+                      setInput(prompt);
+                      inputRef.current?.focus();
+                    }}>
+                      <strong>{Icon[icon]}{label}{Icon.arrowRight}</strong>
+                      <span>{prompt}</span>
                     </button>
                   ))}
                 </div>

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMarketSearchPhrase, buildResultQueryOptions, resultQueryFilters, resultSearchVocabulary } from "../src/resultDiscovery.js";
-import { buildResearchSpec, researchFacetExpressions } from "../config/researchSpec.js";
+import { relatedStudiesSpec, buildMarketSearchPhrase, buildResultQueryOptions, resultQueryFilters, resultSearchVocabulary } from "../src/resultDiscovery.js";
+import { applyAssistedInterpretation, buildResearchSpec, researchFacetExpressions } from "../config/researchSpec.js";
 import { validateCompiledQuery } from "../config/queryCompiler.js";
 
 test("market starter phrases preserve relevant keywords, geography and population", () => {
@@ -105,4 +105,50 @@ test("single concept queries get useful synonym alternatives while retaining con
   assert.equal(new Set(options.map(({ query }) => query.toLowerCase())).size, options.length);
   assert.deepEqual(resultSearchVocabulary({ concepts: [{ preferredTerm: "wearables", required: false }] }), []);
   assert.deepEqual(resultSearchVocabulary({ knownItem: { title: "Wearables" }, concepts: [{ preferredTerm: "wearables" }] }), []);
+});
+
+test("a shared noun collapses only when the student's original phrase supports it", () => {
+  const spec = {
+    topic: "What is the U.S. market size for used college textbooks?",
+    concepts: ["market size", "used textbooks", "college textbooks"].map(preferredTerm => ({ preferredTerm })),
+    facets: { geography: "United States" },
+  };
+  assert.equal(buildMarketSearchPhrase(spec), "market size used college textbooks United States");
+  assert.equal(buildMarketSearchPhrase({ ...spec, topic: "Compare used textbooks and college textbooks" }), "market size used textbooks college textbooks United States");
+});
+
+test("the data handoff keeps numeric age groups after model assistance", () => {
+  const spec = buildResearchSpec("How often do U.S. adults aged 18 to 29 use apps for fitness instruction?");
+  const assisted = applyAssistedInterpretation(spec, { population: "adults", concepts: [{ preferredTerm: "fitness apps" }] });
+  for (const current of [spec, assisted]) {
+    assert.equal(current.facets.population, "adults aged 18 to 29");
+    assert.match(buildMarketSearchPhrase(current), /adults aged 18 to 29 United States/i);
+  }
+});
+
+test("switching from consumer reports to studies changes the contract while retaining the search", () => {
+  const spec = buildResearchSpec("What drives wearable fitness device adoption among U.S. college students? Published since 2021.");
+  const studies = relatedStudiesSpec(spec);
+  assert.equal(spec.mode, "data");
+  assert.equal(studies.mode, "scholarly");
+  assert.equal(studies.sourceContract.id, "scholarly");
+  assert.equal(studies.facets.documentType, studies.sourceContract.label);
+  assert.equal(studies.facets.geography, "United States");
+  assert.equal(studies.facets.population, "college students");
+  assert.equal(studies.sourceRequirements.publicationYearFrom, 2021);
+  assert.equal(studies.topic, spec.topic);
+});
+
+test("related studies expand everyday language without dropping an explicit phrase or confusing adoption with device use", () => {
+  const spec = buildResearchSpec("Why do young adults skip sunscreen?");
+  const related = relatedStudiesSpec(spec);
+  assert.equal(related.searchExpansion, "full-synonyms");
+  assert.equal(related.concepts[0].preferredTerm, "skip sunscreen");
+  assert.ok(related.concepts[0].synonyms.includes("barriers to sunscreen use"));
+  assert.equal(related.facets.population, "young adults");
+  const quoted = relatedStudiesSpec({ ...spec, concepts: [{ ...spec.concepts[0], exactPhrase: true }] });
+  assert.deepEqual(quoted.concepts[0].synonyms, []);
+  const wearable = relatedStudiesSpec(buildResearchSpec("What drives wearable fitness device adoption among U.S. college students?"));
+  assert.ok(wearable.concepts[0].synonyms.includes("fitness tracker acceptance"));
+  assert.ok(!wearable.concepts[0].synonyms.includes("fitness tracker use"));
 });

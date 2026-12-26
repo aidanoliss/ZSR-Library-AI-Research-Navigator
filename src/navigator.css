@@ -222,3 +222,51 @@ button:disabled { cursor: default; opacity: .55; }
 .prototype-status > span { width: 6px; height: 6px; border-radius: 50%; background: #9e7e38; }
 .has-conversation .zsr-hero .hero-tagline { display: none; }
 .has-conversation .zsr-hero .prototype-status { margin-top: 12px; }
+
+/* The entry page is a single question with three editable examples. */
+.zsr-app .zsr-main { background: #faf9f6; }
+.zsr-app .zsr-hero .hero-bg {
+  background: linear-gradient(100deg, #121312fa 2%, #191814dd 40%, #2723164d 100%),
+    url("/zsr-pillars-header.png") center 43% / cover no-repeat;
+}
+.zsr-app .zsr-hero h1 { color: #fff; letter-spacing: -.025em; text-shadow: none; }
+.zsr-app .zsr-hero .title-zsr { color: #d6b665; }
+.zsr-app .zsr-hero .hero-tagline { color: #f7f3e9; font-size: .94rem; text-shadow: none; }
+.zsr-app .zsr-hero .prototype-status {
+  margin-top: 13px; padding: 0; border: none; background: none; color: #f1e8d4; letter-spacing: .025em;
+}
+.zsr-app .prototype-status > span { background: #d6b665; }
+.zsr-app .start-panel { gap: 14px; padding-top: clamp(16px, 3vh, 38px); }
+.start-panel .start-intro h2 { font-size: clamp(1.75rem, 2.7vw, 2.25rem); letter-spacing: -.025em; line-height: 1.15; }
+.start-panel .start-intro p { max-width: none; color: #53565b; }
+.start-panel .topic-card .topic-input-row {
+  align-items: center; padding: 10px 10px 10px 20px; border-radius: 16px;
+  border-color: #b9b3a5; background: white; box-shadow: 0 6px 22px #30240c0c, 0 2px 5px #30240c06;
+}
+.start-panel .topic-card .topic-input-row:focus-within { outline: 3px solid #c2a76b69; border-color: #84611e; }
+.start-panel .topic-card #topic-input { background: transparent; color: #161714; font-size: 1.08rem; }
+.start-panel .topic-card #topic-input::placeholder { color: #666b72; }
+.start-panel .topic-card .topic-input-row > button { align-self: center; background: #191a1c; color: white; }
+.start-panel .topic-card .topic-input-row > button:hover:enabled { background: #775b20; }
+.start-panel .topic-card .topic-input-row > button:disabled { color: #54565a; background: #eeede9; border-color: transparent; opacity: 1; }
+.start-panel .try-prompts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px;
+}
+.start-panel .try-prompts button {
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px;
+  border: 1px solid #dedcd5; border-radius: 13px; background: white;
+  font: 400 .875rem/1.48 system-ui, sans-serif; color: #50545a; text-align: left; box-shadow: none;
+}
+.start-panel .try-prompts strong {
+  display: flex; align-items: center; gap: 8px; color: #1c1c1b; font-size: .92rem; font-weight: 650;
+}
+.start-panel .try-prompts svg { width: 19px; height: 19px; stroke-width: 1.75; color: #866524; }
+.start-panel .try-prompts svg:last-child { width: 16px; margin-left: auto; color: #696b70; }
+.start-panel .try-prompts button:is(:hover, :focus-visible) { border-color: #967331; background: #fffaf0; }
+.start-panel .entry-privacy { color: #585b61; }
+@media (max-width: 760px) {
+  .start-panel .try-prompts { grid-template-columns: 1fr; gap: 8px; margin-top: 14px; }
+  .start-panel .try-prompts button { gap: 3px; padding: 11px 14px; }
+  .start-panel .topic-card .topic-input-row { padding: 7px 7px 7px 13px; }
+  .start-panel .topic-card #topic-input { font-size: 1rem; }
+}

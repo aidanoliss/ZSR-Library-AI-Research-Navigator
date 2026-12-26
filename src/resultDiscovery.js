@@ -1,4 +1,4 @@
-import { formatResearchTerm, researchConceptExpressions, researchFacetExpressions, researchSpecQuery, suggestedResearchVocabulary } from "../config/researchSpec.js";
+import { mergeSuppliedResearchSpec, formatResearchTerm, researchConceptExpressions, researchFacetExpressions, researchSpecQuery, suggestedResearchVocabulary } from "../config/researchSpec.js";
 
 const EXTRA_VOCABULARY = [
   ["wearables", "wearable technology", "wearable devices", "wearable sensors", "fitness trackers", "smartwatches"],
@@ -16,7 +16,44 @@ export function buildMarketSearchPhrase(spec) {
     return researchSpecQuery(spec);
   }
   const terms = [...required.map((concept) => concept.preferredTerm), spec?.facets?.population, spec?.facets?.geography].filter(Boolean);
-  return [...new Map(terms.map((term) => [termKey(term), term])).values()].join(" ") || spec?.topic || "";
+  const phrases = [...new Map(terms.map((term) => [termKey(term), term.trim()])).values()];
+  // Merge shared nouns only when the combined wording occurs in the student's question.
+  // "Used textbooks" + "college textbooks" can combine, "pet food" + "baby food" cannot.
+  const topic = " " + termKey(spec?.topic).replace(/[?.,!]/g, " ") + " ";
+  const compact = [];
+  for (const phrase of phrases) {
+    const previous = compact.at(-1) || "";
+    const noun = termKey(previous).split(" ").at(-1);
+    if (previous.includes(" ") && termKey(phrase).endsWith(" " + noun)) {
+      const joined = previous.slice(0, -noun.length) + phrase;
+      if (topic.includes(" " + termKey(joined) + " ")) {
+        compact[compact.length - 1] = joined;
+        continue;
+      }
+    }
+    compact.push(phrase);
+  }
+  return compact.join(" ") || spec?.topic || "";
+}
+
+export function relatedStudiesSpec(spec) {
+  // A report question often uses everyday language. Keep the original concept
+  // and offer research terms in the same OR group, never as new constraints.
+  const concepts = (spec.concepts || []).map((concept) => {
+    if (!concept.preferredTerm || exact(concept) || concept.required === false) return concept;
+    const term = concept.preferredTerm;
+    const skipped = term.match(/^(?:skip|skipping|avoid|avoiding) ([\p{L} -]+)$/iu)?.[1];
+    const alternatives = skipped
+      ? [skipped + " nonuse", "barriers to " + skipped + " use", skipped + " use"]
+      : /^wearable fitness (?:device|technology)s? adoption$/i.test(term)
+        ? ["fitness tracker adoption", "fitness tracker acceptance", "intention to use fitness trackers"]
+        : [];
+    return alternatives.length ? { ...concept, synonyms: [...new Set([...alternatives, ...(concept.synonyms || [])])].slice(0, 5) } : concept;
+  });
+  return mergeSuppliedResearchSpec(spec, {
+    ...spec, concepts, searchExpansion: "full-synonyms", mode: "scholarly", modeId: "scholarly",
+    facets: { ...spec.facets, documentType: "" },
+  });
 }
 
 /** These are search suggestions, not claims of equivalence or controlled headings. */

@@ -1,3 +1,4 @@
+import { relatedStudiesSpec } from "./resultDiscovery.js";
 import SearchCoverage from "./SearchCoverage.jsx";
 import { useId, useState } from "react";
 import ResearchRoadmap from "./ResearchRoadmap.jsx";
@@ -1432,7 +1433,17 @@ export default function AssistantMessage({
         <ResultWorkspaceHeader id={sectionId} view={resultView} onViewChange={setResultView} onEditRequirements={() => setEditorRequest((value) => value + 1)} topic={effectiveSpec?.topic || topic} researchSpec={effectiveSpec} mode={mode} busy={isRefreshing} onSearch={isLatest ? onRerunInterpretation : null} savedCount={savedItems.filter(isSavedSource).length} />
         {effectiveSpec?.searchIntent?.reformulated && <div className="neutral-search-note"><strong>Searching with an open question</strong><p>{effectiveSpec.searchIntent.neutralQuestion}</p><small>{effectiveSpec.searchIntent.explanation} You can edit the search brief in Search strategy.</small></div>}
         <div id={`${sectionId}-panel-results`} className="result-view-panel" role="tabpanel" aria-labelledby={`${sectionId}-tab-results`} hidden={resultView !== "results"} tabIndex={0}>
-          {marketRoute && <MarketResearchFirstStep route={marketRoute} spec={effectiveSpec} onTrackSearch={onTrackSearch} onOpenResearch={onOpenSavedSources} />}
+          {marketRoute && <MarketResearchFirstStep
+            route={marketRoute} spec={effectiveSpec} onTrackSearch={onTrackSearch}
+            onOpenResearch={onOpenSavedSources && (() => onOpenSavedSources("figure"))}
+            onFindStudies={isLatest && onRerunInterpretation && marketRoute.kind === "consumer" ? () => {
+              const spec = relatedStudiesSpec(effectiveSpec);
+              onRerunInterpretation(`Find scholarly studies on this question — ${spec.topic}`, {
+                mode: spec.mode, researchSpec: spec, changes: [{ label: "Source type", after: spec.sourceContract.label },
+                  { label: "Related terms", after: "Check that each study addresses the question, including why people use or avoid the product." }],
+              });
+            } : null}
+          />}
           {showCatalogResults ? <div id={`${sectionId}-sources`} tabIndex={-1}>{sourceSection}</div> : !marketRoute && <div className="result-plan-empty"><p>Start with the search terms and recommended databases below, or find source leads directly.</p>{isLatest && <button type="button" onClick={() => onFollowup(`Find source leads for ${topic}`)}>Find sources</button>}</div>}
           <SearchCoverage discovery={sourceDiscovery} plan={agentPlan} onRetry={isLatest && onRerunInterpretation ? () => onRerunInterpretation(`Search for sources on: ${effectiveSpec.topic}`, { researchSpec: effectiveSpec, mode: effectiveSpec.mode, changes: [{ label: "Coverage", after: "Retry provider searches" }] }) : null} onShowDatabases={() => document.getElementById(`${sectionId}-databases`)?.focus()} />
           <ResultDiscoveryOptions id={sectionId} spec={effectiveSpec} plan={agentPlan} onTrackSearch={onTrackSearch} />

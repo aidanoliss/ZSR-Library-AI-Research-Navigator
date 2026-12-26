@@ -1,9 +1,20 @@
+import { marketResearchRoute } from "../config/marketResearch.js";
 import { fillTemplate, getSearchMode, LIBRARY_LINKS } from "../config/libraryLinks.js";
 import { emptySourcePresentation } from "./sourcePresentation.js";
 
 export default function SourceEmptyState({ excludedCount = 0, lanes, recovery, directQuery, researchSpec, externalFilters, pending, onRetry, onShowStrategy, onEditRequirements, onTrackSearch }) {
   const state = emptySourcePresentation(lanes);
   if (excludedCount && !state.retryable) state.title = "No matching sources remain";
+  const route = marketResearchRoute(researchSpec);
+  if (route && !state.retryable && state.requested.every(({ outcome }) => ["success", "empty"].includes(outcome))) {
+    return <section className="source-empty-state market-catalog-status" aria-label="Search outcome">
+      <div role="status">
+        <strong>No matching records in this search</strong>
+        <p>Search {route.name} separately using the link above. Navigator hasn’t checked its full collection.</p>
+      </div>
+      {onShowStrategy && <button type="button" disabled={pending} onClick={onShowStrategy}>Edit search terms</button>}
+    </section>;
+  }
   const specialized = ["data", "primary"].includes(researchSpec.mode);
   const externalSearches = specialized ? getSearchMode(researchSpec.mode).recommended.slice(0, 2).map(([label, template]) => ({label, template})) : [
     { label: "Search ZSR", template: researchSpec.mode === "scholarly" ? LIBRARY_LINKS.zsrArticleSearch : LIBRARY_LINKS.zsrPrimoSearch },

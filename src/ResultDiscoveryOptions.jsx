@@ -21,36 +21,45 @@ const MARKET_EVIDENCE_CHECKS = {
   consumer: "Check the survey sample, age or customer segment, geography, and fieldwork dates. Read the survey question when it is available.",
 };
 
-function MarketSearchHandoff({ route, initialQuery, onTrackSearch, onOpenResearch }) {
+function MarketSearchHandoff({ route, initialQuery, filters, onTrackSearch, onOpenResearch, onFindStudies }) {
   const id = useId();
   const [query, setQuery] = useState(initialQuery);
   const isTableCollection = route.id === "open-doors";
   return <section className="market-research-first-step" aria-labelledby={`${id}-title`}>
     <div className="market-route-intro">
+      <span className="market-route-label">{isTableCollection ? "Public data" : "Recommended database"}</span>
       <h3 id={`${id}-title`}>Start with {route.name}</h3>
       <p>{route.rationale}</p>
       <a className="market-route-open" href={route.href} target="_blank" rel="noopener noreferrer" onClick={() => onTrackSearch?.({ kind: "opened-resource", query: query.trim() || route.name, tool: route.name, url: route.href })}>
-        Open {route.name} <span aria-hidden="true">↗</span>
+        {isTableCollection ? "Browse data tables" : `Open ${route.name}`} <span aria-hidden="true">↗</span>
       </a>
-      {route.access && <p className="market-route-access">{route.access}</p>}
+      {!isTableCollection && <p className="market-route-access">{route.access} Report availability is unverified.</p>}
     </div>
-    <div className="market-route-query">
-      <label htmlFor={`${id}-query`}>{isTableCollection ? "Terms to look for" : "Search phrase to try"}</label>
+    {isTableCollection ? <div className="market-route-query">
+      <strong>Looking for the national total?</strong>
+      <p>Open the annual overview and match its academic year to your question. A breakdown by gender or institution answers a different question.</p>
+      <a href="https://opendoorsdata.org/annual-release/u-s-study-abroad/" target="_blank" rel="noopener noreferrer" onClick={(event) => onTrackSearch?.({ kind: "opened-resource", query: initialQuery, tool: "IIE Open Doors annual overview", url: event.currentTarget.href })}>View U.S. study abroad totals <span aria-hidden="true">↗</span></a>
+    </div> : <div className="market-route-query">
+      <label htmlFor={`${id}-query`}>Search phrase to try</label>
       <textarea id={`${id}-query`} rows={2} value={query} aria-describedby={`${id}-hint`} onChange={(event) => setQuery(event.target.value)} />
-      <p id={`${id}-hint`}>{isTableCollection ? "Open the collection to choose a table and academic year." : `Edit or copy these terms, then run the search in ${route.name}.`}</p>
+      <p id={`${id}-hint`}>Copy these terms, then paste them into {route.name}.</p>
       <CopyQuery key={query} query={query.trim()} label={`Copy query for ${route.name}`} />
-    </div>
-    <details className="market-route-preview">
-      <summary>Preview what to look for</summary>
-      <p>{MARKET_EVIDENCE_CHECKS[route.kind]}</p>
+    </div>}
+    {filters.length > 0 && <p className="market-route-filters"><strong>Check in the source</strong> · {filters.join(" · ")}</p>}
+    <div className="market-route-actions">
+      <details className="market-route-preview">
+        <summary>Preview what to look for</summary>
+        <p>{MARKET_EVIDENCE_CHECKS[route.kind]}</p>
+      </details>
+      {onFindStudies && <button type="button" className="market-route-record" onClick={onFindStudies}>Find related studies</button>}
       {onOpenResearch && <button type="button" className="market-route-record" onClick={onOpenResearch}>Record a figure in My research</button>}
-    </details>
+    </div>
   </section>;
 }
 
-export function MarketResearchFirstStep({ route, spec, onTrackSearch, onOpenResearch }) {
+export function MarketResearchFirstStep({ route, spec, onTrackSearch, onOpenResearch, onFindStudies }) {
   const query = buildMarketSearchPhrase(spec);
-  return <MarketSearchHandoff key={`${route.href}:${query}`} route={route} initialQuery={query} onTrackSearch={onTrackSearch} onOpenResearch={onOpenResearch} />;
+  return <MarketSearchHandoff key={`${route.href}:${query}`} route={route} initialQuery={query} filters={resultQueryFilters(spec)} onFindStudies={onFindStudies} onTrackSearch={onTrackSearch} onOpenResearch={onOpenResearch} />;
 }
 
 export default function ResultDiscoveryOptions({ id, spec, plan, onTrackSearch }) {

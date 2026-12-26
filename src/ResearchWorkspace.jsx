@@ -57,6 +57,7 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
   const privateMode = useContext(ResearchPrivacyContext);
   const closeButtonRef = useRef(null);
   const bodyRef = useRef(null);
+  const figureRef = useRef(null);
   const previousFocusRef = useRef(null);
   const [tab, setTab] = useState(initialTab);
   const tabRefs = useRef({});
@@ -85,7 +86,14 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
     setNotice("");
     setError("");
     setComparisonIds([]);
-    const frame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
+    const frame = window.requestAnimationFrame(() => {
+      if (initialTab === "figure" && figureRef.current) {
+        figureRef.current.open = true;
+        figureRef.current.querySelector('input[name="title"]')?.focus();
+      } else {
+        closeButtonRef.current?.focus();
+      }
+    });
     function onKeyDown(event) {
       if (event.key === "Escape") onCloseRef.current();
     }
@@ -342,7 +350,7 @@ export default function ResearchWorkspace({ open, workspace, topic, onChange, on
             tabIndex={0}
             aria-labelledby="workspace-tab-trail"
           >
-            <details className="workspace-record-figure">
+            <details ref={figureRef} className="workspace-record-figure">
               <summary>Record a figure from a report</summary>
               <p className="workspace-figure-help">Enter a figure you found in an original report. Record its units and scope so you can check or cite it later.</p>
               <RecordStatisticForm onSave={saveFigure} />

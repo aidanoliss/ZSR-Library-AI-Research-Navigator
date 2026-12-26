@@ -1,9 +1,13 @@
 import { canonicalGeography, normalizeGeographyAbbreviations } from "./geography.js";
 
 const MARKET_SIZE = /\b(?:market (?:size|sizing|growth|share|revenue)|industr(?:y|ies) (?:size|revenue|growth|reports?|analysis)|total addressable market|serviceable (?:available|obtainable|addressable) market)\b/i;
+const MARKET_SCALE = /^how (?:big|large) (?:is|was|are|were)\b.+\b(?:market|industry)\b/i;
 const MARKET_REPORT_LEAD = /^(?:(?:show(?: me)?|find|get|look for)\s+)?(?:(?:industry|market)\s+)?reports?\s+(?:on|about|for)\s+(?:the\s+)?/i;
-const COUNT_QUESTION = /^(?:how many|what (?:is|are|was|were) (?:the )?(?:number|count|percentage|rate|proportion) of|(?:the )?(?:number|count|percentage|proportion) of)\b/i;
-const CUSTOMER_BEHAVIOR = /\b(?:(?:consumer|customer|shopper) (?:behavio[u]?r|habits?|preferences?|insights?|demand|attitudes?|motivations?|adoption)|purchasing (?:habits?|patterns?|behavio[u]?r|preferences?))\b/i;
+const COUNT_QUESTION = /^(?:how many|what (?:percentage|proportion|share|fraction) of|what (?:is|are|was|were) (?:the )?(?:number|count|percentage|rate|proportion) of|(?:the )?(?:number|count|percentage|proportion) of)\b/i;
+const CUSTOMER_BEHAVIOR = /\b(?:(?:consumer|customer|shopper) (?:behavio[u]?r|habits?|preferences?|insights?|demand|attitudes?|motivations?|adoption)|purchasing (?:trends?|habits?|patterns?|behavio[u]?r|preferences?))\b/i;
+export const ADULT_AGE_RANGE = /\b(?:young |older )?adults? (?:aged?|ages) \d{1,3}\s*(?:to|through|[-–])\s*\d{1,3}\b/i;
+const COUNTED_GROUP = /\b(?:students?|people|adults?|children|households?|workers?|consumers?|residents?|customers?|users?)\b/i;
+const FREQUENCY_QUESTION = /^how often (?:do|did|does)\b/i;
 const PRODUCT = /\b(?:wearables?|fitness trackers?|fitness (?:tech|technology|apps?)|sunscreen|consumers?|customers?|shoppers?)\b/i;
 const BEHAVIOR = /\b(?:adoption|adopt\w*|buy|purchas\w*|preferences?|habits?|skip\w*|usage|motivates? people to|continue using)\b/i;
 const STUDY_ABROAD = /\b(?:stud(?:y|ying|ied)|education|travel(?:ed|ing|led|ling)?) abroad\b/i;
@@ -12,9 +16,10 @@ const OUTBOUND = /\bunited states\b|\bamerican students?\b/i;
 export function marketResearchIntent(text) {
   const topic = normalizeGeographyAbbreviations(text).trim();
   // TAM, SAM and SOM use uppercase to avoid treating ordinary names as metrics.
-  if (MARKET_SIZE.test(topic) || /\b(?:TAM|SAM|SOM)\b/.test(topic) || (MARKET_REPORT_LEAD.test(topic) && /\b(?:market|industry)\b/i.test(topic))) return "industry";
+  if (MARKET_SIZE.test(topic) || MARKET_SCALE.test(topic) || /\b(?:market|industry)\b.{0,60}\b(?:its |annual )?revenue\b/i.test(topic) || /\b(?:TAM|SAM|SOM)\b/.test(topic) || (MARKET_REPORT_LEAD.test(topic) && /\b(?:market|industry)\b/i.test(topic))) return "industry";
   if (CUSTOMER_BEHAVIOR.test(topic)) return "consumer";
-  if ((COUNT_QUESTION.test(topic) && /\b(?:students?|people|adults?|children|households?|workers?|consumers?|residents?|customers?|users?)\b/i.test(topic))
+  const frequency = FREQUENCY_QUESTION.test(topic) && /\b(?:use|buy|purchase|visit|attend|subscribe|travel|exercise)\b/i.test(topic);
+  if (((COUNT_QUESTION.test(topic) || frequency) && COUNTED_GROUP.test(topic))
     || /\b(?:market statistics|population counts?|population estimates?|education statistics|enrollment figures|participation rates?)\b/i.test(topic)) return "statistics";
   if (PRODUCT.test(topic) && BEHAVIOR.test(topic)) return "consumer";
   return "";
@@ -24,25 +29,25 @@ export const MARKET_RESOURCES = Object.freeze({
   ibisworld: {
     name: "IBISWorld",
     href: "https://zsr.wfu.edu/databases/purl/6859/",
-    rationale: "Start with industry size, revenue, growth, and segments. Check whether the report covers your product category and geography before estimating your addressable market.",
+    rationale: "Check industry revenue and market size. A broader industry total may overstate the market for your product.",
     access: "Wake Forest sign-in may be required.",
   },
   statista: {
     name: "Statista",
     href: "https://zsr.wfu.edu/databases/purl/28989/",
-    rationale: "Look for a statistic that measures the group and metric you need. Open the original source to confirm the dates, geography, and definitions.",
+    rationale: "Find a chart for your population and metric. Follow its source link to check the original data.",
     access: "Wake Forest sign-in may be required.",
   },
   mintel: {
     name: "Mintel Reports",
     href: "https://zsr.wfu.edu/databases/purl/28727/",
-    rationale: "Look for a consumer report on buying habits, adoption, or barriers. Check the surveyed population, geography, and date before applying findings to your customers.",
+    rationale: "Look for a consumer survey on motivations and barriers. Check whether the people surveyed match your audience.",
     access: "Wake Forest sign-in is required.",
   },
   "open-doors": {
     name: "IIE Open Doors",
     href: "https://opendoorsdata.org/data/us-study-abroad/",
-    rationale: "Start with the U.S. study abroad tables. Check the academic year and who is counted, including whether the figures are for study abroad for credit.",
+    rationale: "Use the annual overview for the total or compare academic years in the data tables. Check who earned academic credit abroad.",
     access: "Public data tables.",
   },
 });
@@ -78,11 +83,16 @@ export function marketResearchRoute(spec) {
 export function marketResearchSubject(value, kind) {
   const topic = normalizeGeographyAbbreviations(value).trim();
   if (kind === "industry") {
-    return topic.replace(MARKET_REPORT_LEAD, "").replace(/^(?:(?:what (?:is|are|was|were)|estimate|calculate|find|size)\s+)?(?:the\s+)?(?:United States\s+)?(?:market (?:size|sizing|growth|share|revenue)|industr(?:y|ies) (?:size|revenue|growth|reports?|analysis)|total addressable market|serviceable (?:available|obtainable|addressable) market|TAM|SAM|SOM)\s+(?:of|for|in|on|about)\s+/i, "");
+    return topic.replace(/^how (?:big|large) (?:is|was|are|were) (?:the )?/i, "").replace(MARKET_REPORT_LEAD, "").replace(/^(?:(?:what (?:is|are|was|were)|estimate|calculate|find|size)\s+)?(?:the\s+)?(?:United States\s+)?(?:market (?:size|sizing|growth|share|revenue)|industr(?:y|ies) (?:size|revenue|growth|reports?|analysis)|total addressable market|serviceable (?:available|obtainable|addressable) market|TAM|SAM|SOM)\s+(?:of|for|in|on|about)\s+/i, "");
+  }
+  if (kind === "statistics" && FREQUENCY_QUESTION.test(topic)) {
+    // Keep numeric ages in the population facet, outside generic keyword extraction.
+    const subject = topic.replace(FREQUENCY_QUESTION, "frequency");
+    return /\b(?:versus|vs|compar\w*|contrast\w*)\b/i.test(topic) ? subject : subject.replace(ADULT_AGE_RANGE, "");
   }
   if (kind === "statistics" && COUNT_QUESTION.test(topic)) {
     return topic.replace(COUNT_QUESTION, "").replace(/\s+(?:(?:in )?each|a|per) year(?=[?.!]*$)/i, "").replace(/\b(?:students?)\s+(?:stud(?:y|ying|ied)|travel(?:ed|ing|led|ling)?)\s+abroad\b/i, "study abroad students");
   }
-  if (kind === "consumer") return topic.replace(/^what (?:drives|predicts|influences|affects)\s+/i, "");
+  if (kind === "consumer") return topic.replace(/^how have (purchasing trends? .+?) changed\b/i, "$1").replace(/^what (?:drives|predicts|influences|affects)\s+/i, "");
   return topic;
 }
