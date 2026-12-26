@@ -25,8 +25,11 @@ export function buildMarketSearchPhrase(spec) {
     const previous = compact.at(-1) || "";
     const noun = termKey(previous).split(" ").at(-1);
     if (previous.includes(" ") && termKey(phrase).endsWith(" " + noun)) {
-      const joined = previous.slice(0, -noun.length) + phrase;
-      if (topic.includes(" " + termKey(joined) + " ")) {
+      const joined = [
+        previous.slice(0, -noun.length) + phrase,
+        phrase.slice(0, -noun.length) + previous,
+      ].find(candidate => topic.includes(" " + termKey(candidate) + " "));
+      if (joined) {
         compact[compact.length - 1] = joined;
         continue;
       }

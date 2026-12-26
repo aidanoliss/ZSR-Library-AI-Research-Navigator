@@ -114,6 +114,8 @@ test("a shared noun collapses only when the student's original phrase supports i
     facets: { geography: "United States" },
   };
   assert.equal(buildMarketSearchPhrase(spec), "market size used college textbooks United States");
+  const [size, used, college] = spec.concepts;
+  assert.equal(buildMarketSearchPhrase({ ...spec, concepts: [size, college, used] }), "market size used college textbooks United States");
   assert.equal(buildMarketSearchPhrase({ ...spec, topic: "Compare used textbooks and college textbooks" }), "market size used textbooks college textbooks United States");
 });
 
