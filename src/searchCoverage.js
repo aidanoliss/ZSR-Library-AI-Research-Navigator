@@ -8,7 +8,7 @@ export function searchCoverage(discovery, plan = {}) {
     const attempts = Array.isArray(lane.attempts) && lane.attempts.length ? lane.attempts : [{ provider: lane.provider || (laneId === 'library' ? 'Library discovery' : laneId), status: lane.outcome || lane.status || 'unknown', resultCount: lane.resultCount }];
     for (const attempt of attempts) {
       const status = lane.requested === false ? 'not_requested' : attempt.status || 'unknown';
-      const row = { provider: attempt.provider || lane.provider || laneId, status, label: statusLabels[status] || 'Execution not recorded', query: typeof attempt.query === 'string' ? attempt.query : '', count: Number.isInteger(attempt.resultCount) && attempt.resultCount >= 0 ? attempt.resultCount : null };
+      const row = { provider: attempt.provider || lane.provider || laneId, status, label: (attempt.cached ? 'Cached · ' : '') + (statusLabels[status] || 'Execution not recorded'), query: typeof attempt.query === 'string' ? attempt.query : '', count: Number.isInteger(attempt.resultCount) && attempt.resultCount >= 0 ? attempt.resultCount : null };
       const target = complete.has(status) ? searched : failed.has(status) ? unavailable : notSearched;
       // Repeated queries remain separate; their counts are never added together.
       if (!target.some(item => item.provider === row.provider && item.query === row.query && item.status === row.status)) target.push(row);

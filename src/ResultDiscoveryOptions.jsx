@@ -1,3 +1,5 @@
+import ResearchIcon from "./ResearchIcon.jsx";
+import { sourceArtwork, studyAbroadTotals } from "./sourceVisuals.js";
 import { useId, useState } from "react";
 import { compileResourceQuery } from "../config/queryCompiler.js";
 import { fillTemplate } from "../config/libraryLinks.js";
@@ -27,19 +29,28 @@ function MarketSearchHandoff({ route, initialQuery, filters, onTrackSearch, onOp
   const isTableCollection = route.id === "open-doors";
   return <section className="market-research-first-step" aria-labelledby={`${id}-title`}>
     <div className="market-route-intro">
+      <img className="market-art" src={`/illustrations/${isTableCollection ? "globe" : sourceArtwork({ title: initialQuery })}.svg`} alt="" width="600" height="240" />
       <span className="market-route-label">{isTableCollection ? "Public data" : "Recommended database"}</span>
       <h3 id={`${id}-title`}>Start with {route.name}</h3>
       <p>{route.rationale}</p>
       <a className="market-route-open" href={route.href} target="_blank" rel="noopener noreferrer" onClick={() => onTrackSearch?.({ kind: "opened-resource", query: query.trim() || route.name, tool: route.name, url: route.href })}>
-        {isTableCollection ? "Browse data tables" : `Open ${route.name}`} <span aria-hidden="true">↗</span>
+        {isTableCollection ? "Browse data tables" : `Open ${route.name}`} <ResearchIcon name="external" />
       </a>
       {!isTableCollection && <p className="market-route-access">{route.access} Report availability is unverified.</p>}
     </div>
-    {isTableCollection ? <div className="market-route-query">
-      <strong>Looking for the national total?</strong>
-      <p>Open the annual overview and match its academic year to your question. A breakdown by gender or institution answers a different question.</p>
-      <a href="https://opendoorsdata.org/annual-release/u-s-study-abroad/" target="_blank" rel="noopener noreferrer" onClick={(event) => onTrackSearch?.({ kind: "opened-resource", query: initialQuery, tool: "IIE Open Doors annual overview", url: event.currentTarget.href })}>View U.S. study abroad totals <span aria-hidden="true">↗</span></a>
-    </div> : <div className="market-route-query">
+    {isTableCollection ? <figure className="study-abroad-chart">
+      <figcaption>U.S. students abroad for academic credit</figcaption>
+      <p>National totals by academic year</p>
+      {studyAbroadTotals.map(({ year, value, href }) =>
+        <a key={year} href={href} target="_blank" rel="noopener noreferrer"
+          onClick={() => onTrackSearch?.({ kind: "opened-resource", query: initialQuery, tool: "IIE Open Doors " + year, url: href })}>
+          <span>{year}</span>
+          <span className="chart-track"><span style={{ width: value / Math.max(...studyAbroadTotals.map(point => point.value)) * 100 + "%" }} /></span>
+          <strong>{value.toLocaleString("en-US")}</strong>
+          <ResearchIcon name="external" />
+        </a>)}
+      <small>IIE Open Doors · 2022/23–2024/25. Select a year for its published count. National figures include all destinations and student groups.</small>
+    </figure> : <div className="market-route-query">
       <label htmlFor={`${id}-query`}>Search phrase to try</label>
       <textarea id={`${id}-query`} rows={2} value={query} aria-describedby={`${id}-hint`} onChange={(event) => setQuery(event.target.value)} />
       <p id={`${id}-hint`}>Copy these terms, then paste them into {route.name}.</p>
@@ -74,7 +85,7 @@ export default function ResultDiscoveryOptions({ id, spec, plan, onTrackSearch }
     const query = plan.navigationOnly ? "" : compileResourceQuery(resource, spec, index) || options[0]?.query;
     const url = fillTemplate(resource.accessUrl || resource.url, query || "");
     return <li key={resource.id || resource.name} className="result-database-card">
-      <div className="result-database-title"><a href={url} target="_blank" rel="noopener noreferrer" onClick={() => onTrackSearch?.({ query, tool: resource.name, url })}>{resource.name} <span aria-hidden="true">↗</span></a>{resource.subjectArea && <span>{resource.subjectArea}</span>}</div>
+      <div className="result-database-title"><ResearchIcon name="database" /><a href={url} target="_blank" rel="noopener noreferrer" onClick={() => onTrackSearch?.({ query, tool: resource.name, url })}>{resource.name} <span aria-hidden="true">↗</span></a>{resource.subjectArea && <span>{resource.subjectArea}</span>}</div>
       <p><strong>Useful for:</strong> {resource.bestFor || resource.description || resource.whyFits}</p>
       {plan.navigationOnly && <p className="result-database-access"><strong>Next step:</strong> {resource.nextStep || "Open this ZSR resource and follow its instructions."}</p>}
       {query && <details className="result-database-query"><summary>Search string for this database</summary><code>{query}</code><CopyQuery query={query} label={`Copy query for ${resource.name}`} />{resource.filters?.length > 0 && <p><strong>Apply in the database:</strong> {resource.filters.join(" · ")}</p>}</details>}

@@ -190,6 +190,8 @@ export async function searchPrimoApi(
   );
   const operation = discoveryAbort(options, options.timeoutMs || timeoutMs);
   try {
+    options.lookupProvider = "Primo API";
+    options.lookupQuery = options.discoveryQuery;
     const { response: res, data } = await fetchDiscoveryJson(request.url, {
       headers: {
         Accept: "application/json",

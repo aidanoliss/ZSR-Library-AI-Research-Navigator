@@ -1,3 +1,4 @@
+import { ActivityHeading } from "./SearchProgress.jsx";
 import { useEffect, useRef, useState } from "react";
 import { CHAT_SOURCE_LIMIT, chatSourceHasAbstract, chatSourceIsExpired, chatSourceKey, mergeChatSources, normalizeResearchChatSession, proposedChatSearchQuestion, requestResearchChat, researchChatPayload, researchChatReplyToText, safeChatSourceUrl } from "./researchChat.js";
 import { NAVIGATOR_ATTRIBUTION, NAVIGATOR_PROTOTYPE_NOTICE } from "../config/navigatorAttribution.js";
@@ -240,7 +241,7 @@ export default function ResearchChat({ session = {}, onSessionChange, sources = 
           : STARTERS.map(([label, prompt]) => <button type="button" key={label} onClick={() => usePrompt(prompt, "planning")}>{label}<span aria-hidden="true">↗</span></button>)}
       </div>
     </div>}
-    <div className="research-chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Research chat messages" aria-busy={busy}>{normalized.messages.map((message, index) => message.role === "user" ? <div className="research-chat-user" key={`user-${index}`}><span>You</span><p>{message.content}</p></div> : <Reply key={`assistant-${index}`} reply={message.reply} onSearch={onSearch} onPrompt={usePrompt} topic={topic} replyRef={index === normalized.messages.length - 1 ? lastReplyRef : null} />)}{busy && <div className="research-chat-thinking" role="status">Working on your question…</div>}</div>
+    <div className="research-chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Research chat messages" aria-busy={busy}>{normalized.messages.map((message, index) => message.role === "user" ? <div className="research-chat-user" key={`user-${index}`}><span>You</span><p>{message.content}</p></div> : <Reply key={`assistant-${index}`} reply={message.reply} onSearch={onSearch} onPrompt={usePrompt} topic={topic} replyRef={index === normalized.messages.length - 1 ? lastReplyRef : null} />)}{busy && <div className="research-chat-thinking" role="status"><ActivityHeading>Working on your question</ActivityHeading></div>}</div>
     <section className="conversation-composer research-chat-composer no-print" aria-label="Ask Research chat">
       <div className="research-chat-intent" role="group" aria-label="Research chat activity">
         {CHAT_INTENTS.map(([intent, label]) => <button type="button" key={intent} aria-pressed={normalized.intent === intent} disabled={busy} onClick={() => chooseIntent(intent)}>{label}</button>)}

@@ -19,9 +19,10 @@ export function compareRegistryIdentity(source, record) {
 /** Corroborate the first five visible records within a shared two-second budget.
  * Keep both titles; never replace provider metadata or invent a missing DOI.
  */
-export async function checkSourceIdentities(sources, { signal, timeoutMs = 2000, fetchImpl } = {}) {
+export async function checkSourceIdentities(sources, { signal, timeoutMs = 2000, fetchImpl, onStage } = {}) {
   const deadline = Date.now() + timeoutMs;
   let next = 0;
+  let startedChecks = false;
   const results = [...sources];
   const work = async () => {
     while (next < Math.min(5, sources.length) && !signal?.aborted) {
@@ -29,6 +30,10 @@ export async function checkSourceIdentities(sources, { signal, timeoutMs = 2000,
       const source = sources[index];
       const doi = extractDoiIdentifier(source.doi);
       if (!doi) continue;
+      if (!startedChecks) {
+        startedChecks = true;
+        onStage?.("identity");
+      }
       const key = doi.toLowerCase();
       let record = cache.get(key);
       if (record?.expiresAt < Date.now()) { cache.delete(key); record = null; }

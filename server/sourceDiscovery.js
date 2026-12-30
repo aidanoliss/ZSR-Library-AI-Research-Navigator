@@ -47,6 +47,8 @@ export async function discoverSourcesForScope(
     openAccessPromise,
   ]);
 
+  const candidateCount = libraryResults.length + openAccessResults.length;
+  if (candidateCount > 0 && !options.signal?.aborted) options.onStage?.("ranking", { candidateCount });
   const retrievedAt = new Date().toISOString();
   const results = rankSourceResults([
     ...libraryResults.map((result) => ({ ...result, accessScope: result.accessScope || "library" })),
@@ -82,11 +84,10 @@ export async function searchSourceCandidatesForScope(queries, limit = 10, modeId
   options.onStatus?.(discovery.outcomes);
   let results = discovery.results;
   if (options.rerank && results.length > 2 && !options.signal?.aborted) {
-    options.onStage?.("ranking");
     results = (await rerankSources(results, options.researchSpec, { signal: options.signal })).results;
   }
   results = results.slice(0, limit);
-  return options.verifyIdentities === false ? results : checkSourceIdentities(results, { signal: options.signal });
+  return options.verifyIdentities === false ? results : checkSourceIdentities(results, { signal: options.signal, onStage: options.onStage });
 }
 
 function laneOutcome(requested, results, attempts = []) {

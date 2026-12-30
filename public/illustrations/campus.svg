@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>Portico, dome and trees in late afternoon light</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<pattern id="windows" width="43" height="68" y="133" patternUnits="userSpaceOnUse"><path d="M9 51V11a11 11 0 0 1 22 0v40z" fill="#edbd7c"/><path d="M13 51V12a7 7 0 0 1 14 0v39z" fill="#2b3931"/></pattern>
+<pattern id="column" x="167" y="142" width="46" height="92" patternUnits="userSpaceOnUse"><path fill="#feebbd" d="M5 2H41v6h-6v72h6v8H5v-8h6V8H5z"/><path d="M26 8h9v72h-9z" fill="#c08451"/><path d="M15 10v68m6-68v68" stroke="#deb67c" stroke-width="2"/></pattern>
+</defs>
+<path fill="#ebc582" d="M0 0H600V240H0Z"/>
+<circle cx="338" cy="90" r="81" fill="#ffebbc"/>
+<path fill="#e0a760" d="M0 74q57-46 145-9T300 73H0zm299 33q82-52 156-25 69-21 145 8v17z"/>
+<path d="M32 117h520v130H32z" fill="#7c392b"/><path d="M0 105h600v17H0zM211 73q28-55 89-55t88 55h-7v65H220V73z" fill="#214849"/>
+<path d="M222 75h155v39H222zM289 17V2h21v15z" fill="#a45c3f"/><path d="M236 72q14-48 64-54-33 16-37 54zm65-54q29 19 34 54h-22z" fill="#497069"/>
+<path d="M63 249V120h474v120" fill="url(#windows)"/>
+<path d="M154 131l146-65 146 65v10H154z" fill="#f4d999"/><path d="M183 124l117-46 117 46z" fill="#843e2f"/><path d="M176 141h248v91H176z" fill="#3f3528"/>
+<circle cx="300" cy="104" r="14" fill="#ffdf96"/><path d="M163 142h274v88H163z" fill="url(#column)"/><path d="M153 228h294v12H153z" fill="#e3b674"/><path d="M150 236h302" stroke="#94422d" stroke-width="4"/>
+<g fill="#284f45"><path d="M0 23q75-29 92 29 43 4 46 45-3 50-73 47-21 42-65 32zm600-40q-57-1-66 35-52-8-49 59-25 5-14 50 34 47 129 29z"/></g>
+<path d="M0 0q47 42 53 83l46-8-49 25 22 103-27 10-6-99L0 90zm600 0-48 97-50-57 38 78-4 96 18 7 8-114 38-34z" fill="#172f2e"/>
+<path d="M0 183q86-58 189 57H0zm600-9q-104-16-165 66h165z" fill="#143937"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>City skyline beyond a tree-lined park</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<g id="oak"><path fill="#275748" d="M-8-184q31-10 47 12 25-4 29 27 34 5 28 35 34 47-12 61-16 12-47-1-27 21-51-4-34 17-57-1-42 3-46-36-9-25 15-37-5-28 26-32 13-29 36-19 15-26 32-5z"/>
+<path fill="#628643" d="M-8-184q31-10 47 12 25-4 29 27 34 5 28 35-23-14-41 2-23-34-49-2-31-15-49 7-31-8-59-25-5-28 26-32 13-29 36-19 15-26 32-5z"/>
+<path fill="#98a748" d="M-8-184q31-10 47 12 25-4 29 27-27-22-53-5-8-26-44-14z"/>
+<path fill="#133b36" d="M-8 0l4-65-56-58 51 42-5-73 15 88 62-70-57 83 8 53z"/><path d="M-60-165l30 18m4 76 17 9m62-80-17 23M61-69l22-14" stroke="url(#dust)" stroke-width="24"/></g>
+</defs>
+<path fill="#ebdaaa" d="M0 0H600V240H0Z"/>
+<circle cx="395" cy="78" r="62" fill="#f8b452"/>
+<path d="M99 62h162l-43-4-7-6-21-2-9-6-23 6-8 6zm256 3h184l-44-7-13-10-31 3-10 7zM188 97h152l-46-5-23-8-14 6z" fill="#fff5d8"/>
+<path d="M285 41q9-2 14 4 2-7 12-9m-48 18q7-2 12 3 1-6 8-7m36 12q5-1 8 3 1-4 8-7" stroke="#2e4d46" stroke-width="2" fill="none"/>
+<path d="M0 155Q130 99 176 120T327 116Q456 64 600 123V209H0Z" fill="#9eac8c"/>
+<path d="M0 132h180V82h14V66h27v79h28v-30h19v-13h17v40h27V85h47v36h63V70h28v56h12V98h36v72H0z" fill="#7e9581"/>
+<g fill="#426862"><path id="sky" d="M99 188V114h53v17h20V91h23v63h33V76h10V59h12V33h3v26h13v17h10v63h23V99h40v33h40v-25h22V90h21v62h19v-34h52v70z"/><use href="#sky" fill="url(#hatch)"/></g>
+<g fill="#e2bd7f"><path d="M228 76h20v81h-20zm10-17h9v17h-9zM299 99h17v49h-17zM401 90h8v51h-8zM172 91h8v52h-8z"/><path d="M233 82v47m8-47v47m20-47v48m44-27v32m6-32v32m12-32v32m10-32v32m76-38v35m6-35v35" stroke="#214746" stroke-width="3" stroke-dasharray="6 5"/></g>
+<path d="M0 185q27-45 85-23 92-28 145 7 26-26 48-6 21-29 48-11 37-23 62-9 34-16 72 6 68-65 140 13v78H0z" fill="#39684d"/>
+<path d="M0 163q128 56 275 13 98-23 325 6v58H0z" fill="#99a44f"/>
+<path d="M0 173q155 1 232 30T600 172v68H0z" fill="#587c49"/>
+<path d="M372 170q-148 24-40 30t126 40H311q155-12-22-31-77-12 83-39" fill="#ffdf93"/>
+<use href="#oak" transform="translate(175 195) scale(.47)"/><use href="#oak" transform="translate(445 193) scale(.6)"/>
+<use href="#oak" transform="translate(96 224) scale(1.06)"/><use href="#oak" transform="translate(549 236) scale(-1.34 1.34)"/>
+<path fill="#113e39" d="M0 199q114-12 173 16t139 25H0zm600-8q-94 1-177 49h177z"/>
+<path d="M0 174q46-25 78 20 62-11 96 46H0zm600-14q-41-8-61 28-45 0-73 52h134z" fill="#102e2b"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

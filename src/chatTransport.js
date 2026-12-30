@@ -131,6 +131,7 @@ export async function requestChatReply(payload, options = {}) {
     if (options.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
     if (!(err instanceof ChatRequestError) || !err.retryable) throw err;
     options.onDelta?.("");
+    options.onStatus?.({ type: "status", stage: "reconnecting" });
     return requestBuffered(payload, fetchImpl, options.signal);
   }
 }

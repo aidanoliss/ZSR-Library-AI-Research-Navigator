@@ -1,5 +1,18 @@
+// The progress stream is student-facing. Only send the actual search terms,
+// never request URLs, headers, provider messages or unfiltered response data.
+function reportLookup(options, provider, status, details = {}) {
+  const query = options?.lookupQuery;
+  if (!query || options.signal?.aborted || ["not_requested", "unsupported", "disabled"].includes(status)) return;
+  options.onStage?.("lookup", {
+    provider, status, query: query.length > 360 ? query.slice(0, 359) + "…" : query,
+    ...(details.cached ? { cached: true } : {}),
+  });
+}
+
 export function reportDiscoveryOutcome(options, provider, status, details = {}) {
-  options?.onOutcome?.({ provider, status, ...(options?.discoveryQuery ? { query: options.discoveryQuery } : {}), ...details });
+  reportLookup(options, provider, status, details);
+  const query = options?.lookupQuery || options?.discoveryQuery;
+  options?.onOutcome?.({ provider, status, ...(query ? { query } : {}), ...details });
 }
 
 /** Counts describe this response page, not all records in the provider's index. */
@@ -57,6 +70,7 @@ export async function fetchDiscoveryJson(url, init = {}, options = {}) {
         else operation.signal.addEventListener("abort", onAbort, { once: true });
       });
       const pending = (async () => {
+        if (!attempt && options.lookupProvider) reportLookup(options, options.lookupProvider, "searching");
         const response = await (options.fetchImpl || fetch)(url, { ...init, signal: operation.signal });
         return { response, data: response.ok ? await response.json() : null };
       })();

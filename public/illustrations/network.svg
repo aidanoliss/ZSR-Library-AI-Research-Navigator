@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>Connected paths and a microchip</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<g id="wires" fill="none" stroke="#71bbb2" stroke-width="4"><path d="M0 99h73l54 54h89M39 0l97 99h80M0 73h75l55 55h86M0 211h92l38-34h86M102 0l75 75h39M217 53h-18L146 0"/><g fill="#f4c05a" stroke="#1c3e50" stroke-width="5"><circle cx="60" cy="99" r="10"/><circle cx="113" cy="76" r="10"/><circle cx="150" cy="128" r="12"/><circle cx="91" cy="211" r="11"/><circle cx="179" cy="75" r="8"/></g></g>
+</defs>
+<path fill="#1e394e" d="M0 0H600V240H0Z"/>
+<circle cx="355" cy="152" r="161" fill="#2a6170"/><circle cx="355" cy="152" r="161" fill="url(#hatch)"/>
+<use href="#wires"/><use href="#wires" transform="translate(600 240) rotate(180)"/><path d="M290 0v240m20-240v240m-40-240v240m60-240v240" stroke="#e3b671" stroke-width="6"/>
+<rect x="210" y="30" width="180" height="180" rx="15" fill="#163045" stroke="#65aaa4" stroke-width="5"/><rect x="226" y="46" width="148" height="148" rx="8" fill="url(#dust)"/>
+<path d="M300 69l51 28v52l-51 26-51-26V97z" fill="#f1c775"/><path d="M300 123l51-26v52l-51 26z" fill="#bf6540"/><path d="M300 123l-51-26v52l51 26z" fill="#dc934f"/>
+<path d="M300 69v54l-51 26m51-26 51 26" stroke="#ffeeba" fill="none" stroke-width="2"/>
+<circle cx="234" cy="53" r="5" fill="#ffedbb"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

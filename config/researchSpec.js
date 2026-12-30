@@ -556,6 +556,20 @@ function normalizeExampleRequest(value) {
   }).join("");
 }
 
+// Alternate wording for complete student concepts only. Keep quoted text,
+// population, place, design and the canonical query unchanged.
+const conceptAlternatives = new Map([
+  ["digital tools", ["digital technologies", "online tools"]],
+  ["career planning", ["career development planning", "career exploration"]],
+  ["planning travel abroad", ["international travel planning", "planning overseas travel"]],
+  ["international travel planning", ["planning travel abroad", "planning overseas travel"]],
+  ["progress tracking", ["progress monitoring", "tracking progress"]],
+  ["deadline reminders", ["due date reminders", "assignment deadline notifications"]],
+  ["complete assignments", ["assignment completion", "completing assignments"]],
+  ["wearable fitness device adoption", ["fitness tracker adoption", "adoption of wearable fitness technology"]],
+  ["fitness tracker adoption", ["wearable fitness device adoption", "adoption of activity trackers"]],
+]);
+
 function genericConcepts(query) {
   // The full request has already been parsed. Reapplying request stripping to
   // residual spans would erase topical words, e.g. "book" in book banning.
@@ -577,7 +591,7 @@ function genericConcepts(query) {
     .map(({ preferredTerm, exactPhrase }, index) => ({
       id: `concept-${index + 1}-${preferredTerm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36)}`,
       preferredTerm,
-      synonyms: [],
+      synonyms: exactPhrase ? [] : [...(conceptAlternatives.get(preferredTerm.toLowerCase()) || [])],
       required: true,
       source: "parsed",
       ...(exactPhrase ? { exactPhrase: true } : {}),

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>A bookmark and reading glasses on a stack of books</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+
+</defs>
+<path fill="#c96945" d="M0 0H600V240H0Z"/>
+<circle cx="262" cy="117" r="140" fill="#eead5c"/><circle cx="262" cy="117" r="118" fill="url(#dust)"/>
+<path d="M0 182h600v58H0z" fill="#963e30"/><path d="M0 182h600v58H0z" fill="url(#hatch)"/>
+<path d="M0 0h200L30 182H0zM280 0h50L160 182h-50zM540 0h60v182H370z" fill="#742b29" opacity=".28"/>
+<ellipse cx="304" cy="217" rx="231" ry="13" fill="#522d27"/>
+<g transform="translate(124 159) rotate(1.6)">
+<path d="M310 0H20Q-12 3 2 43q3 10 18 11h290z" fill="#153537"/>
+<path d="M203 7h106q-12 21 0 39H203q-25-15 0-39" fill="#f6cf8a"/><path d="M197 16h105M199 31h98M205 37h97" stroke="#b8824a" stroke-width="2"/>
+<path d="M29 5v43m9-43v43m116-43v43m9-43v43" stroke="#dca653" stroke-width="4"/><path d="M63 26h67" stroke="#dca653" stroke-width="3"/></g>
+<g transform="translate(168 117) rotate(-3)">
+<rect width="304" height="49" fill="#702524" rx="16"/><path d="M-1 3h186q23 22 0 44H-1" fill="#a4452d"/><path d="M0 8h178q21 16 0 34H0q10-15 0-34" fill="#ffdfa1"/>
+<path d="M5 19h175M23 23h158M40 34h143" stroke="#d7a265" stroke-width="2"/>
+<path d="M92 33h24v56l-12-11-12 11z" fill="#bc4121"/><path d="M210 4v41m65-41v41" stroke="#f0af56" stroke-width="5"/></g>
+<g transform="translate(145 66) rotate(2)">
+<rect width="279" height="49" fill="#3a6058" rx="13"/><path d="M169 0h120v49H169z" fill="#154346"/>
+<path d="M174 7h115q-9 19 0 35H174q-24-16 0-35" fill="#ffe3aa"/>
+<path d="M170 17h114m-112 8h74m-32 9h70" stroke="#ca9d61" stroke-width="2"/>
+<path d="M23 4v41m8-41v41m84-41v41m7-41v41" stroke="#efb960" stroke-width="3"/><path d="M58 25l16-10 16 10-16 10z" fill="#efb960"/></g>
+<g stroke="#26292a" fill="none" stroke-width="6" stroke-linejoin="round"><path d="M212 34l124 25 33-19m-8-5-96 22-31-20m-29-2c0 29 59 48 62 6 0-14-62-20-62-6zm96 3c0 38 54 44 63 2 1-17-63-11-63-2zm-35 4q18-9 35 0"/></g>
+<path fill="#ffefc8" opacity=".75" d="M217 35q12-5 24 0l-15 15zm96 2q12-6 23-2l-15 16z"/>
+<g fill="#152f30"><path d="M600 15q-34 15-58 66 3-66-47-79-2 54 37 89-41-28-90-5 46 42 84 20-36 33-31 73 51-23 49-79 44 29 56 5zM0 63q29 13 48 48-2-50 51-78-3 37-38 84 17-21 64-18-18 33-68 33 40 7 46 52-49-11-53-47-24 17-50 10z"/></g>
+<path d="M558 0l-25 107-14 77M34 70l25 73 3 39" fill="none" stroke="#213634" stroke-width="4"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

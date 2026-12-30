@@ -671,6 +671,8 @@ export async function searchPrimo(query, limit = 10, modeId = DEFAULT_MODE_ID, s
   try {
     // Identical catalog requests within a few minutes (reruns, expanded-term
     // searches, follow-ups) reuse the provider response instead of re-fetching.
+    options.lookupProvider = "Primo public";
+    options.lookupQuery = q;
     const cached = primoCacheGet(url);
     const { response: res, data } = cached || await fetchDiscoveryJson(url, {
       headers: { Accept: "application/json" },
@@ -696,7 +698,9 @@ export async function searchPrimo(query, limit = 10, modeId = DEFAULT_MODE_ID, s
       scope,
       researchSpec: options.researchSpec,
     });
-    reportDiscoveryOutcome(options, "Primo public", results.length ? "success" : "empty", discoveryResponseDetails(records.length, results.length));
+    reportDiscoveryOutcome(options, "Primo public", results.length ? "success" : "empty", {
+      ...discoveryResponseDetails(records.length, results.length), ...(cached ? { cached: true } : {}),
+    });
     return results;
   } catch (error) {
     reportDiscoveryError(options, "Primo public", error, request.timedOut);
@@ -749,6 +753,8 @@ export async function searchCrossref(query, limit = 10, modeId = DEFAULT_MODE_ID
   const request = discoveryAbort(options, options.timeoutMs || 6000);
   try {
     const suppliedDoi = knownItem?.doi ? doiIdentifier(knownItem.doi) : "";
+    options.lookupProvider = "Crossref";
+    options.lookupQuery = suppliedDoi || q;
     const { response: res, data } = await fetchDiscoveryJson(suppliedDoi ? `${CROSSREF_HOST}/works/${encodeURIComponent(suppliedDoi)}` : `${CROSSREF_HOST}/works?${params}`, {
       headers: {
         Accept: "application/json",

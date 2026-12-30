@@ -447,8 +447,9 @@ export function getOpenAlexStatus(options = {}) {
  *   timeoutMs: testable timeout, capped at the production six-second budget.
  *   cache: false to bypass the short-lived process-local cache.
  */
-export async function searchOpenAlex(query, limit = 10, options = {}) {
+export async function searchOpenAlex(query, limit = 10, suppliedOptions = {}) {
   const q = cleanQuery(query);
+  const options = { ...suppliedOptions, lookupProvider: PROVIDER, lookupQuery: q, discoveryQuery: q };
   const resultLimit = boundedLimit(limit);
   const apiKey = configuredApiKey(options);
   if (!q || !apiKey || !providerEnabled(options)) {

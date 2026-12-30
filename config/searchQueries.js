@@ -2,6 +2,12 @@ import { researchSpecQuery, formatResearchTerm, researchFacetExpressions, resear
 
 const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
 
+export function asksAboutToolUse(spec) {
+  const question = spec?.searchIntent?.originalQuestion || spec?.topic || "";
+  return /\b(?:adop(?:t|tion)|uptake|acceptance|how (?:do|did|are|does)\b[^?]{0,75}\b(?:use|using)|usage patterns|intention to use)\b/i.test(question)
+    && /\b(?:tools?|technolog\w*|apps?|devices?|trackers?|platforms?|software|digital|social media|wearables?|online|ai)\b/i.test(question);
+}
+
 /** Variants change vocabulary, never invent a method or remove a required facet. */
 export function sourceQueryVariants(spec) {
   if (!spec) return [];
@@ -23,7 +29,12 @@ export function sourceQueryVariants(spec) {
   const expanded = compile("expanded");
   const swaps = concepts.map((concept, index) => ({ index, words: clean(concept.preferredTerm).split(/\s+/).length }))
     .sort((a, b) => b.words - a.words || a.index - b.index).map(({ index }) => compile(index));
-  return [...new Set([...(spec.searchExpansion === "full-synonyms" ? [expanded, canonical] : [canonical, expanded]), ...swaps])].filter(Boolean).slice(0, 5);
+  // Keep the main searches intact. Use one alternate slot to retrieve papers
+  // on the behavior itself, alongside the same concepts and required facets.
+  const usage = spec.mode === "scholarly" && canonical && asksAboutToolUse(spec)
+    ? canonical + ' AND ("usage patterns" OR "user behavior" OR perceptions OR adoption OR acceptance)' : "";
+  const primary = spec.searchExpansion === "full-synonyms" ? [expanded, canonical] : [canonical, expanded];
+  return [...new Set([...primary, usage, ...swaps])].filter(Boolean).slice(0, 5);
 }
 
 /**

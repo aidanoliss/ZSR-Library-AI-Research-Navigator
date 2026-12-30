@@ -15,7 +15,7 @@ const PROJECT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FIXTURE_TIME = "2026-09-15T12:00:00.000Z";
 const CHAT_FIXTURE_OPTIONS = { signingKey: "synthetic-browser-fixture-only", now: Date.now };
 const BODY_LIMIT = 131072;
-const TAG_RE = /\[fixture:(delay|error|empty|timeout|rate-limit|busy|stream-retry|editions|expired-attachment|metadata-only)\]/gi;
+const TAG_RE = /\[fixture:(progress|delay|error|empty|timeout|rate-limit|busy|stream-retry|editions|expired-attachment|metadata-only)\]/gi;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 
 function fixtureControls(body) {
@@ -212,6 +212,17 @@ export function createFixtureServer({ distDir = resolve(PROJECT_ROOT, "dist"), d
           res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-ZSR-Synthetic-Fixture": "true" });
           res.write(`${JSON.stringify({ type: "delta", message: "Preparing synthetic browser fixtures…" })}\n`);
           if (controls.has("stream-retry")) return res.end();
+          if (controls.has("progress")) {
+            const status = event => res.write(JSON.stringify({ type: "status", ...event }) + "\n");
+            status({ stage: "understanding" });
+            status({ stage: "searching" });
+            const lookup = { stage: "lookup", provider: "Synthetic fixture", query: cleanedRequest(body).messages.at(-1).content };
+            status({ ...lookup, status: "searching" });
+            if (!await responseDelay(res, delayMs / 2)) return;
+            status({ ...lookup, status: payload.liveResults.length ? "success" : "empty" });
+            if (payload.liveResults.length) status({ stage: "ranking", candidateCount: payload.liveResults.length });
+            if (!await responseDelay(res, delayMs / 2)) return;
+          }
           res.write(`${JSON.stringify({ ...payload, type: "sources", guidancePending: true })}\n`);
           if (controls.has("delay") && !await responseDelay(res, delayMs)) return;
           if (!res.destroyed && !res.writableEnded) res.end(`${JSON.stringify({ type: "done", ...payload })}\n`);

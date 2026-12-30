@@ -79,3 +79,32 @@ test("synonym expansion is skipped for known items, without a key, or when switc
   assert.equal(await expandedSearchSpec(buildResearchSpec("sleep and memory"), { env: {} }), null);
   assert.equal(await expandedSearchSpec(buildResearchSpec("sleep and memory"), { env: { GEMINI_API_KEY: "k" }, fetchImpl: async () => { throw new Error("down"); } }), null, "a provider failure keeps the rules-based search");
 });
+
+import { rankSourceResults } from "../server/sourceRelevance.js";
+import { relatedStudiesSpec } from "../src/resultDiscovery.js";
+
+test("classroom variants retain population, agency, geography and quoted phrases", () => {
+  const spec = buildResearchSpec("Find studies on whether progress tracking and deadline reminders help college students complete assignments.");
+  const variants = sourceQueryVariants(spec);
+  assert.ok(variants.some(q => q.includes("assignment completion") && q.includes("due date reminders") && q.includes("progress monitoring")));
+  for (const query of variants) assert.match(query, /"college students"/);
+  assert.equal(rankSourceResults([{ title: "Progress monitoring and due date reminders for assignment completion among college students", type: "article" }], spec).length, 1);
+  const wearable = relatedStudiesSpec(buildResearchSpec("What drives wearable fitness device adoption among U.S. college students?"));
+  assert.ok(sourceQueryVariants(wearable).every(q => q.includes("United States") && q.includes("college students")));
+  assert.equal(rankSourceResults([{ title: "Fitness tracker adoption among U.S. college students", type: "article" }], wearable).length, 1);
+  assert.equal(rankSourceResults([{ title: "Measuring sleep using fitness trackers among U.S. college students", type: "article" }], wearable).length, 0);
+  const travel = buildResearchSpec("How do college students use social media when planning travel abroad?");
+  assert.ok(sourceQueryVariants(travel).some(q => q.includes("international travel planning") && q.includes("social media")));
+  const quoted = buildResearchSpec('How do college students use "digital tools" for "career planning"?');
+  const expanded = expandSpecWithSuggestions(quoted, { concepts: [{ term: "career planning", synonyms: ["career exploration"] }] });
+  assert.ok(sourceQueryVariants(expanded).every(q => q.includes('"career planning"') && !q.includes("career exploration")));
+});
+
+test("usage questions prefer observed behavior to building a tool without changing other questions", () => {
+  const studies = ["Design and implementation of digital tools for career planning among college students", "College students’ use of digital tools for career planning"].map(title => ({ title, type: "article" }));
+  const usage = buildResearchSpec("How do college students use digital tools for career planning?");
+  assert.ok(sourceQueryVariants(usage).some(query => query.includes("usage patterns") && query.includes('"college students"') && query.includes('"career planning"')));
+  assert.equal(rankSourceResults(studies, usage)[0].title, studies[1].title);
+  const neutral = buildResearchSpec("Digital tools for career planning among college students");
+  assert.equal(rankSourceResults(studies, neutral)[0].title, studies[0].title);
+});

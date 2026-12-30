@@ -18,7 +18,9 @@ import SourceEmptyState from "./SourceEmptyState.jsx";
 import { SOURCE_OUTCOME_MESSAGES as OUTCOME_MESSAGES, RETRY_SOURCE_OUTCOMES as RETRY_OUTCOMES, sourceLaneOutcome } from "./sourcePresentation.js";
 import { describeSourceRole, evidenceNotesForSource } from "./sourceLearning.js";
 import { evidencePassageContext } from "../config/evidencePassages.js";
-import { sourceKey, whereToStart } from "./whereToStart.js";
+import SourceGallery from "./SourceGallery.jsx";
+import ResearchIcon from "./ResearchIcon.jsx";
+import { sourceKey } from "./whereToStart.js";
 import "./sourceResults.css";
 
 const Icons = {
@@ -57,7 +59,7 @@ function safeSourceUrl(url) {
   return /^https?:\/\//i.test(String(url || "")) ? url : "";
 }
 
-function SourceRow({ feedback, feedbackRequest, explorationAccessScope, result: groupedResult, selectedEdition, onEditionChange, researchSpec, onSaveResearchItem, onRemoveResearchItem, onTrackSearch, savedResearchItemKeys, onSourceEvent, studyEnabled = false, evidenceNotes = [], savedItems = [], onSaveSourceNotes }) {
+function SourceRow({ onPreview, feedback, feedbackRequest, explorationAccessScope, result: groupedResult, selectedEdition, onEditionChange, researchSpec, onSaveResearchItem, onRemoveResearchItem, onTrackSearch, savedResearchItemKeys, onSourceEvent, studyEnabled = false, evidenceNotes = [], savedItems = [], onSaveSourceNotes }) {
   const discussSources = useContext(ResearchChatContext);
   const editions = [groupedResult, ...(groupedResult.relatedEditions || [])];
   const editionId = (record) => record?.doi || record?.url || record?.id || record?.title;
@@ -91,7 +93,7 @@ function SourceRow({ feedback, feedbackRequest, explorationAccessScope, result: 
     ...(result.accessLinks || []),
     ...buildAccessLinks({ title: result.title, ...ids }),
   ].filter((link, index, all) => safeSourceUrl(link.url) && link.url !== sourceUrl && all.findIndex((item) => item.url === link.url) === index);
-  const excerpt = shortSourceExcerpt(result.abstractExcerpt);
+  const excerpt = shortSourceExcerpt(result.abstractExcerpt || result.abstractText);
 
   return <li className="source-result-row" data-source-key={sourceKey(groupedResult)}>
     {editions.length > 1 && <label className="source-edition-picker">Edition or version
@@ -103,7 +105,7 @@ function SourceRow({ feedback, feedbackRequest, explorationAccessScope, result: 
       <span title={role.basis}>{role.label.replace(/ · study type unknown$/, "")}</span>
       {displayFitLabel(fit?.label) && <span className={`source-fit-label fit-${fit.category || "background"}`} title={`${fit.label}. Automated check of title and abstract; open the source to confirm.`}>{displayFitLabel(fit.label)}</span>}
     </div>
-    <h4 className="source-result-title">{sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={openSource}>{result.title || "Untitled source"}</a> : result.title || "Untitled source"}</h4>
+    <h4 className="source-result-title" tabIndex={-1}>{sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={openSource}>{result.title || "Untitled source"}</a> : result.title || "Untitled source"}</h4>
     <p className="source-result-meta">{metadata}</p></div></div>
     {excerpt ? <p className="source-result-excerpt"><strong className="source-excerpt-label">Abstract</strong>{excerpt}</p> : <p className="source-no-abstract">No abstract available. Open the source to judge fit.</p>}
     {result.fulfillment && <p className="source-book-location"><strong>{result.fulfillment.statusLabel || "Check availability"}</strong>{result.fulfillment.location && <span>{result.fulfillment.location}</span>}{result.fulfillment.callNumber && <span>Call number: {result.fulfillment.callNumber}</span>}</p>}
@@ -111,9 +113,10 @@ function SourceRow({ feedback, feedbackRequest, explorationAccessScope, result: 
     {result.identityCheck?.status === "title-difference" && <p className="source-check-summary"><strong>Citation details need checking.</strong> This title differs from the DOI registry. Open Source tools → Details before citing.</p>}
     <div className="source-row-actions">
       {sourceUrl && <a className="source-open-button" href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={openSource} aria-label={`Open ${result.title || "source"}`}>Open {Icons.external}</a>}
+      <button type="button" className="source-action-button" aria-haspopup="dialog" onClick={() => onPreview(sourceKey(result))}><ResearchIcon name="eye" />Preview</button>
       {onSaveResearchItem && <button type="button" className={`source-action-button ${saved ? "is-saved" : ""}`} disabled={saved && !onRemoveResearchItem} onClick={() => { if (saved) onRemoveResearchItem?.(savedItem); else { onSaveResearchItem(savedItem); onSourceEvent?.("source_saved", { sourceId }); } }} aria-label={`${saved ? "Unsave" : "Save"} ${result.title || "source"}`}>{saved ? Icons.check : Icons.save}{saved ? "Unsave" : "Save"}</button>}
       <CitationExport sources={[result]} filename={result.title || "research-source"} description={`Cite ${result.title || "this source"}`} onExport={() => onSourceEvent?.("exported", { sourceId })} />
-      {discussSources && <button type="button" className="source-action-button" disabled={!result.researchChatToken} title={!result.researchChatToken ? "Run this search again to make its source evidence available to chat." : "Discuss only this source’s available metadata and abstract."} onClick={() => discussSources([result])}>Discuss this source</button>}
+      {discussSources && <button type="button" className="source-action-button" disabled={!result.researchChatToken} title={!result.researchChatToken ? "Run this search again to make its source evidence available to chat." : "Discuss only this source’s available metadata and abstract."} onClick={() => discussSources([result])}><ResearchIcon name="chat" />Discuss this source</button>}
       <SourceDetailsDialog id={moreId} title={result.title} metadata={metadata}>{{
         details: <div className="source-record-details-body">
     {groundedNotes.length > 0 && <section className="source-evidence-notes"><strong>AI-selected evidence passage · abstract only</strong><div>
@@ -151,32 +154,21 @@ function SourceRow({ feedback, feedbackRequest, explorationAccessScope, result: 
   </li>;
 }
 
-function WhereToStart({ results, researchSpec, selectRecord, incomplete = false }) {
-  const region = useRef(null);
-  const selected = results.map(selectRecord);
-  const groupKeys = new Map(selected.map((record, index) => [sourceKey(record), sourceKey(results[index])]));
-  const guide = whereToStart(selected, researchSpec, { incomplete });
-  if (!guide) return null;
-  const jump = (key) => {
-    const workspace = region.current?.closest(".source-results-workspace");
-    const rows = workspace?.querySelectorAll(".source-result-row") || [];
-    const row = [...rows].find((element) => element.dataset.sourceKey === groupKeys.get(key));
-    if (!row) return;
-    const hidden = row.closest("details:not([open])");
-    if (hidden) hidden.open = true;
-    row.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    row.querySelector(".source-result-title a, .source-result-title")?.focus?.({ preventScroll: true });
-  };
-  return <section ref={region} className="where-to-start" aria-label="Where to start">
-    <h3>Where to start</h3>
-    {guide.picks.length > 0 && <ol>{guide.picks.map((pick) => <li key={pick.key}><button type="button" onClick={() => jump(pick.key)}>{pick.title}</button><span>{pick.reason}</span></li>)}</ol>}
-    {guide.tip && <p className="where-to-start-tip">{guide.tip}</p>}
-  </section>;
+function showSourceRow(workspace, group) {
+  const rows = workspace?.querySelectorAll(".source-result-row") || [];
+  const row = [...rows].find(element => element.dataset.sourceKey === sourceKey(group));
+  if (!row) return;
+  const hidden = row.closest("details:not([open])");
+  if (hidden) hidden.open = true;
+  row.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  row.querySelector(".source-result-title a, .source-result-title")?.focus?.({ preventScroll: true });
 }
 
 export default function SourceResults({ liveResults = [], sourceDiscovery = null, researchSpec = {}, compact = false, followup = false, onSaveResearchItem, onRemoveResearchItem, onTrackSearch, savedResearchItemKeys, onRerunInterpretation, onShowStrategy, onEditRequirements, onSourceEvent, studyEnabled = false, evidenceNotes = [], evidenceNotice = "", savedItems = [], onSaveSourceNotes }) {
   const filterId = useId();
   const feedback = useSourceFeedback();
+  const region = useRef(null);
+  const [previewKey, setPreviewKey] = useState(null);
   const [filters, setFilters] = useState({ type: "all", from: "", to: "", sort: "relevance" });
   const [selectedEditions, setSelectedEditions] = useState({});
   const editionKey = (record) => record.doi || record.url || record.id || record.title;
@@ -214,7 +206,7 @@ export default function SourceResults({ liveResults = [], sourceDiscovery = null
   };
   if (!allResults.length && !excludedCount && !lanes.some((lane) => lane.status?.requested)) return null;
 
-  return <div className={`source-results-workspace ${compact ? "is-compact" : ""} ${followup ? "is-followup" : ""}`}>
+  return <div ref={region} className={`source-results-workspace ${compact ? "is-compact" : ""} ${followup ? "is-followup" : ""}`}>
     {excludedCount > 0 && <p className="source-results-trust"><strong>{excludedCount} {excludedCount === 1 ? "record excluded" : "records excluded"}.</strong> The reported metadata conflicts with a required source type, population, date, or method.</p>}
     {sourceDiscovery?.identity && sourceDiscovery.identity.status !== "matched" && <p className="source-identity-notice" role="status">{sourceDiscovery.identity.explanation || "The requested work has not been matched to its title and author."} Check the author and publication before using a related work in place of the original.</p>}
     {allResults.length > 0 && <div className="source-results-toolbar">
@@ -229,7 +221,13 @@ export default function SourceResults({ liveResults = [], sourceDiscovery = null
         {invalidYears && <p role="status" className="source-filter-error">Enter four-digit years, with the start year no later than the end year.</p>}
       </div></details>
     </div>}
-    {visibleResults.length > 0 && <WhereToStart results={visibleResults} researchSpec={researchSpec} selectRecord={exportRecord} incomplete={lanes.some((lane) => lane.status?.requested && RETRY_OUTCOMES.has(sourceLaneOutcome(lane.status)))} />}
+    {visibleResults.length > 0 && <SourceGallery groups={visibleResults} spec={researchSpec} selectRecord={exportRecord}
+      previewKey={previewKey} onPreview={setPreviewKey} onShowResult={group => showSourceRow(region.current, group)}
+      onOpen={(record, url) => {
+        onTrackSearch?.({ kind: "opened-resource", query: record.title, tool: record.sourceProvider || "Source record", url });
+        onSourceEvent?.("source_opened", { sourceId: record.doi || record.url || sourceKey(record) });
+      }}
+      incomplete={lanes.some((lane) => lane.status?.requested && RETRY_OUTCOMES.has(sourceLaneOutcome(lane.status)))} />}
     {allResults.length > 0 && <p className="source-results-trust">Records come from library providers. Fit labels are automated and can be wrong; <strong>verify in the source</strong>.{evidenceNotice && <> <details className="source-trust-more"><summary>About AI &amp; evidence</summary><span>{evidenceNotice}</span></details></>}</p>}
     {feedback.queue.length > 0 && <SourceFeedbackQueue feedback={feedback} />}
     {retryError && <p className="source-provider-status" role="alert">{retryError}</p>}
@@ -248,8 +246,8 @@ export default function SourceResults({ liveResults = [], sourceDiscovery = null
         <div className="source-lane-heading"><div><h3>{lane.label}</h3><span>{lane.id === "open-access" ? "Reported as free to read; check the version and license." : "Check access when you open a source."}</span></div>{visible.length > 0 && <CitationExport sources={visible.map(exportRecord)} filename={`${lane.id}-source-leads`} label="Export citations" description={`Export ${lane.label} citations`} onExport={(exported) => exported.forEach((result) => onSourceEvent?.("exported", { sourceId: result.doi || result.url || researchItemKey(result) }))} />}</div>
         {OUTCOME_MESSAGES[outcome] && <p className="source-provider-status" role="status">{OUTCOME_MESSAGES[outcome]}</p>}
         {!visible.length ? <div className="source-empty-state" role="status"><p><strong>No leads match these display filters.</strong> The original search returned {lane.results.length} {lane.results.length === 1 ? "lead" : "leads"} in this group.</p><button type="button" onClick={resetFilters}>Clear filters</button></div> : <>
-          {first.length > 0 && <ul className="source-result-list">{first.map((result, index) => <SourceRow explorationAccessScope={sourceDiscovery?.accessScope} feedback={feedback} feedbackRequest={researchSpec.originalRequest || researchSpec.topic || directQuery} key={result.doi || result.url || result.id || `${result.title}-${index}`} result={result} selectedEdition={exportRecord(result)} onEditionChange={selectEdition} researchSpec={researchSpec} onSaveResearchItem={onSaveResearchItem} onRemoveResearchItem={onRemoveResearchItem} onTrackSearch={onTrackSearch} savedResearchItemKeys={savedResearchItemKeys} onSourceEvent={onSourceEvent} studyEnabled={studyEnabled} evidenceNotes={evidenceNotes} savedItems={savedItems} onSaveSourceNotes={onSaveSourceNotes} />)}</ul>}
-          {more.length > 0 && <details className="source-more-results"><summary>Show {more.length}{first.length ? " more" : ""} {more.length === 1 ? "source" : "sources"}</summary><ul className="source-result-list">{more.map((result, index) => <SourceRow explorationAccessScope={sourceDiscovery?.accessScope} feedback={feedback} feedbackRequest={researchSpec.originalRequest || researchSpec.topic || directQuery} key={result.doi || result.url || result.id || `${result.title}-${index + first.length}`} result={result} selectedEdition={exportRecord(result)} onEditionChange={selectEdition} researchSpec={researchSpec} onSaveResearchItem={onSaveResearchItem} onRemoveResearchItem={onRemoveResearchItem} onTrackSearch={onTrackSearch} savedResearchItemKeys={savedResearchItemKeys} onSourceEvent={onSourceEvent} studyEnabled={studyEnabled} evidenceNotes={evidenceNotes} savedItems={savedItems} onSaveSourceNotes={onSaveSourceNotes} />)}</ul></details>}
+          {first.length > 0 && <ul className="source-result-list">{first.map((result, index) => <SourceRow onPreview={setPreviewKey} explorationAccessScope={sourceDiscovery?.accessScope} feedback={feedback} feedbackRequest={researchSpec.originalRequest || researchSpec.topic || directQuery} key={result.doi || result.url || result.id || `${result.title}-${index}`} result={result} selectedEdition={exportRecord(result)} onEditionChange={selectEdition} researchSpec={researchSpec} onSaveResearchItem={onSaveResearchItem} onRemoveResearchItem={onRemoveResearchItem} onTrackSearch={onTrackSearch} savedResearchItemKeys={savedResearchItemKeys} onSourceEvent={onSourceEvent} studyEnabled={studyEnabled} evidenceNotes={evidenceNotes} savedItems={savedItems} onSaveSourceNotes={onSaveSourceNotes} />)}</ul>}
+          {more.length > 0 && <details className="source-more-results"><summary>Show {more.length}{first.length ? " more" : ""} {more.length === 1 ? "source" : "sources"}</summary><ul className="source-result-list">{more.map((result, index) => <SourceRow onPreview={setPreviewKey} explorationAccessScope={sourceDiscovery?.accessScope} feedback={feedback} feedbackRequest={researchSpec.originalRequest || researchSpec.topic || directQuery} key={result.doi || result.url || result.id || `${result.title}-${index + first.length}`} result={result} selectedEdition={exportRecord(result)} onEditionChange={selectEdition} researchSpec={researchSpec} onSaveResearchItem={onSaveResearchItem} onRemoveResearchItem={onRemoveResearchItem} onTrackSearch={onTrackSearch} savedResearchItemKeys={savedResearchItemKeys} onSourceEvent={onSourceEvent} studyEnabled={studyEnabled} evidenceNotes={evidenceNotes} savedItems={savedItems} onSaveSourceNotes={onSaveSourceNotes} />)}</ul></details>}
         </>}
       </section>;
     })}

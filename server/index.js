@@ -616,8 +616,12 @@ app.post("/api/chat/stream", async (req, res) => {
   try {
     const effectiveMode = plan?.modeId || mode;
     const lookupCatalog = needsFreshSourceEvidence(last.content, previousResearchSpec) || shouldLookupCatalog(last.content, responseStyle, history.filter((message) => message.role === "user").length, { correctedResearchSpec: Boolean(researchSpec), plannerContext, previousResearchSpec });
+    const onStage = (stage, details = {}) => {
+      if (!res.writableEnded && !res.destroyed) write({ type: "status", stage, ...details });
+    };
+    if (lookupCatalog) onStage("searching", { concepts: (plan?.researchSpec?.concepts || []).map(c => c.preferredTerm) });
     primoPromise = (lookupCatalog
-      ? searchSourceCandidatesForScope(liveSearchQueries(plan, studentText), 10, effectiveMode, accessScope, { signal: providerAbort.signal, researchSpec: plan?.researchSpec, onStatus: (outcomes) => { discoveryOutcomes = outcomes; }, rerank: true })
+      ? searchSourceCandidatesForScope(liveSearchQueries(plan, studentText), 10, effectiveMode, accessScope, { signal: providerAbort.signal, researchSpec: plan?.researchSpec, onStatus: (outcomes) => { discoveryOutcomes = outcomes; }, rerank: true, onStage })
       : Promise.resolve([])).then((results) => signResearchChatSources(prepareSourceEvidence(results).sources));
     const liveResults = await primoPromise;
     const initial = validateReply({ evidence_notes: [] }, resources, liveResults).reply;

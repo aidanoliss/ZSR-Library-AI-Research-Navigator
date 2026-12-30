@@ -130,3 +130,33 @@ test("cancelling a request forwards its signal and never launches a buffered ret
   await assert.rejects(request, { name: "AbortError" });
   assert.deepEqual(calls, ["/api/chat/stream"]);
 });
+
+import { progressUpdate } from "../src/searchProgress.js";
+import { searchOpenAlex } from "../server/openalex.js";
+
+test("progress reflects actual provider calls, never credentials or disabled lookups", async () => {
+  const events = [];
+  const options = {
+    apiKey: "private-test-key", cache: false,
+    fetchImpl: async () => new Response(JSON.stringify({ results: [] })),
+    onStage: (stage, details) => events.push({ stage, ...details }),
+  };
+  await searchOpenAlex("tree canopy", 4, { ...options, apiKey: "" });
+  assert.deepEqual(events, []);
+  await searchOpenAlex("tree canopy", 4, options);
+  assert.deepEqual(events, ["searching", "empty"].map(status => ({ stage: "lookup", provider: "OpenAlex", query: "tree canopy", status })));
+  assert.ok(!JSON.stringify(events).includes(options.apiKey));
+});
+
+test("progress updates replace retries, retain cached and unsuccessful queries and never regress ranking", () => {
+  const attempt = { stage: "lookup", query: "college students", provider: "Primo public" };
+  const progress = [{ stage: "understanding" }, { stage: "searching", concepts: ["students"] },
+    { ...attempt, status: "searching" }, { ...attempt, status: "retrying" },
+    { ...attempt, provider: "OpenAlex", status: "success", cached: true },
+    { stage: "ranking", candidateCount: 3 }, { ...attempt, status: "timeout" },
+    { stage: "made-up" }, { stage: "identity" }].reduce(progressUpdate, null);
+  assert.deepEqual(progress.steps, ["understanding", "searching", "ranking", "identity"]);
+  assert.equal(progress.candidateCount, 3);
+  assert.deepEqual(progress.lookups.map(item => [item.status, item.cached]), [["timeout", false], ["success", true]]);
+  assert.deepEqual(progressUpdate(null, { stage: "searching" }).lookups, []);
+});

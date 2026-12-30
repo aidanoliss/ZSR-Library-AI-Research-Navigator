@@ -78,3 +78,19 @@ test("refinement protects exact phrases, known works, and named population facet
   assert.equal(buildSearchRefinement({ ...spec, facets: { population: "floating wetlands" } }), null);
   assert.equal(buildSearchRefinement({ ...spec, concepts: [{ ...spec.concepts[0], source: "vocabulary" }] }), null);
 });
+
+import { abstractContent, sourceChartData, sourceArtwork, studyAbroadTotals } from "../src/sourceVisuals.js";
+
+test("charts count exactly the filtered records including unknown metadata and trace bar selections", () => {
+  const rows = [{ title: "Urban forest", date: "2024", type: "article", abstractText: "Example" },
+    { title: "History", date: "2021", type: "book" }, { type: "book", date: "2024", abstractExcerpt: "Part" }, {}];
+  const { dates, formats, abstracts } = sourceChartData(rows);
+  assert.deepEqual(dates, [{ label: "2021", indices: [1] }, { label: "2024", indices: [0, 2] }, { label: "Undated", indices: [3] }]);
+  assert.deepEqual(formats.flatMap(bin => bin.indices).sort(), [0, 1, 2, 3]);
+  assert.equal(abstracts, 2);
+  assert.deepEqual(abstractContent(rows[2]), { text: "Part", partial: true });
+  assert.equal(abstractContent({ abstractText: "Short", abstractTruncated: true }).partial, true);
+  assert.equal(sourceArtwork(rows[0]), "canopy");
+  assert.equal(sourceArtwork({ title: "https://unsafe.invalid/path" }), "books");
+  assert.ok(studyAbroadTotals.every(row => row.value > 0 && ["opendoorsdata.org", "www.iie.org"].includes(new URL(row.href).hostname)));
+});

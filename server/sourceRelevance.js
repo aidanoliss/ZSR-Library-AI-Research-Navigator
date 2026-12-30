@@ -1,3 +1,4 @@
+import { asksAboutToolUse } from "../config/searchQueries.js";
 import { uniqueSourceResults } from "../src/sourceDedup.js";
 import { assessSourceRequirements, sourceRequestFitTier } from "../src/sourceAssessment.js";
 
@@ -225,6 +226,20 @@ export function assessSourceRelevance(source, researchSpec) {
   };
 }
 
+// A tool can be the object of study or just an instrument. Use a bounded
+// tie-breaker for use/adoption questions only, after the required checks.
+function usageIntentBonus(result, spec) {
+  if (!asksAboutToolUse(spec)) return 0;
+  const title = String(result.title || "");
+  const text = String(result.abstractText || result.abstractExcerpt || "").slice(0, 4500);
+  const behavior = /\b(?:adoption|uptake|acceptance|intention(?:s)? (?:to use|to adopt)|usage patterns|self.reported use|user experiences?|willingness to use|(?:students?|users?|participants?)['’]?(?:s)? (?:use of|reported using|perceptions of|attitudes toward|experiences with)|how (?:\w+ ){0,3}(?:students|users|participants) use)\b/i;
+  if (behavior.test(title)) return 38;
+  if (behavior.test(text)) return 22;
+  if (/\b(?:design|implement(?:ation)?|development|simulation|based on)\b.{0,90}\b(?:systems?|models?|platforms?|algorithms?|deep learning)\b|\b(?:system|algorithm|platform)\b.{0,80}\b(?:based on|simulation|development)\b/i.test(title)) return -32;
+  if (/\b(?:design and implementation|system architecture|algorithm development|development of (?:a |an )?(?:new )?(?:system|tool|platform|algorithm)|using [^.!?]{0,60} to (?:measure|monitor|record|detect|classify)|(?:devices?|trackers?) (?:were )?used to (?:measure|record|monitor))\b/i.test(title + ". " + text)) return -32;
+  return 0;
+}
+
 const NON_SCHOLARLY_VENUE = /\b(?:newsletter|magazine|trade (?:publication|journal)|newswire|press release|blog)\b/i;
 
 /**
@@ -234,7 +249,7 @@ const NON_SCHOLARLY_VENUE = /\b(?:newsletter|magazine|trade (?:publication|journ
  */
 function sourceQualityBonus(result, researchSpec) {
   const scholarly = (researchSpec?.mode || "scholarly") === "scholarly";
-  let bonus = 0;
+  let bonus = usageIntentBonus(result, researchSpec);
   if (scholarly && (result.peerReviewed === true || result.quality?.peerReviewed === true)) bonus += 40;
   if (String(result.abstractText || result.abstractExcerpt || "").trim().length >= 80) bonus += 25;
   if (scholarly && NON_SCHOLARLY_VENUE.test(String(result.type || ""))) bonus -= 40;

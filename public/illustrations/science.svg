@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>Microscope and magnified cells</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<g id="cell"><circle r="39" fill="#e9edcd"/><circle r="31" fill="#387d76"/><circle r="28" fill="url(#dust)"/><circle cx="-8" cy="6" r="13" fill="#1d4749"/><circle cx="13" cy="-8" r="9" fill="#e6a366"/><circle cy="-22" r="3" fill="#e6d0a3"/><circle cx="14" cy="18" r="4" fill="#e6d0a3"/></g>
+</defs>
+<path fill="#83b7ad" d="M0 0H600V240H0Z"/>
+<path d="M0 0h600v240H0z" fill="url(#dust)"/><circle cx="280" cy="126" r="157" fill="#f3c45f"/>
+<g fill="none" stroke="#11545a" stroke-width="3" stroke-dasharray="3 8"><circle cx="110" cy="72" r="70"/><circle cx="460" cy="124" r="94"/></g>
+<use href="#cell" transform="translate(122 83) scale(1.1)"/><use href="#cell" transform="translate(454 127) scale(1.55)"/><use href="#cell" transform="translate(50 215) scale(.67)"/>
+<g fill="#17454a"><path d="M299 51q103 25 83 108-9 37-51 51v18h-57v-38q70-5 60-58-5-31-52-39z"/>
+<path d="M211 240q-1-30 25-30h124q24 0 26 30zM195 161h116v11H195zM234 172h45l20 35h-44z"/></g>
+<g transform="rotate(29 278 77)"><path d="M259 0h36v29h-36zM249 32h63v89h-63zM264 120h31v26h-31z" fill="#1d4751"/><path d="M256 26h51v86h-51z" fill="#faf0cd"/><path d="M256 26h15v86h-15z" fill="#e3985f"/>
+<path d="M245 32h66M245 105h66" stroke="#ad583a" stroke-width="8"/></g>
+<circle cx="306" cy="93" r="20" fill="#17454a" stroke="#fbe4ac" stroke-width="3"/><circle cx="306" cy="93" r="9" fill="#81b3a1"/>
+<path d="M172 156h99" stroke="#f8ebbd" stroke-width="8"/><path d="M221 238q8-18 23-18h102" stroke="#6a9c8f" stroke-width="5" fill="none"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

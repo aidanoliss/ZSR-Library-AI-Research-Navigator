@@ -184,7 +184,7 @@ export function expandSpecWithSuggestions(spec, suggestions) {
   if (!spec || !suggestions?.concepts?.length) return spec;
   const concepts = spec.concepts.map((concept) => {
     const group = suggestions.concepts.find((item) => item.conceptId === concept.id || item.term === concept.preferredTerm);
-    if (!group?.synonyms?.length) return concept;
+    if (concept.exactPhrase || !group?.synonyms?.length) return concept;
     return { ...concept, synonyms: [...new Set([...(concept.synonyms || []), ...group.synonyms])].slice(0, 7) };
   });
   const next = { ...spec, concepts, searchExpansion: "full-synonyms", interpretation: { ...(spec.interpretation || {}), synonyms: "ai-suggested" } };

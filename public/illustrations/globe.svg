@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="600" height="240">
+<title>An airplane crossing the meridians of a globe</title>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V6" stroke="#102731" stroke-opacity=".24" stroke-width="2"/></pattern>
+<pattern id="dust" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#fff7cb" opacity=".38"/></pattern>
+<filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<clipPath id="sphere"><circle cx="316" cy="227" r="195"/></clipPath>
+</defs>
+<path fill="#345679" d="M0 0H600V240H0Z"/>
+<path d="M0 0h600v240H0z" fill="url(#dust)"/>
+<circle cx="425" cy="97" r="77" fill="#f0a448"/>
+<path d="M0 170h600v70H0z" fill="#78acb5"/>
+<path d="M10 146q12-26 43-21 13-47 61-32 18-27 60-7 36-11 44 35 25 0 43 25zM390 179q5-29 34-26 19-36 62-19 28-35 62 5 40-8 54 40z" fill="#fae9c3"/>
+<circle cx="316" cy="227" r="196" fill="#164158" stroke="#ece4bd" stroke-width="3"/>
+<g clip-path="url(#sphere)" transform="rotate(-18 316 227)">
+<g fill="#78b5ad"><path d="M129 58l97-23 36 48-27 14-15 26-26 6-7 25-19 12-5 25-9-22-15 22zm84 42 18-17-7-17 35-4 44 19-15 23-37 9-17 18-21-8z"/>
+<path d="M338 76l16-20 73 14 107 90-93 12-13 19-40-18-23 13-10-23-11 24-27-3-16-10-16 2 2-11 19-14 4-27 18-6 19-22-18 1-14 22-13-9z"/>
+<path d="M316 188l51 16 14-7 15 18 47 23-32 61-61 13-45-14-41-2-6-41 14-45z"/></g>
+<g fill="none" stroke="#c8e5d3" opacity=".65" stroke-width="1.6">
+<ellipse cx="316" cy="227" rx="150" ry="196"/><ellipse cx="316" cy="227" rx="74" ry="196"/>
+<path d="M316 31v391M110 225h423M115 159q206-24 415 0M119 127q182-87 406 0M110 288q206 19 415 0"/></g>
+</g>
+<path d="M-10 198Q60 62 205 50" fill="none" stroke="#ffdb94" stroke-width="3" stroke-dasharray="10 7"/>
+<g transform="translate(225 53) rotate(-11)"><path d="M-34-19h14L-3-8l35-2L13-48l15 2L64-11q44-2 49 9 0 8-48 10L30 43H16L33 9-3 8l-19 13h-12l9-18z" fill="#ffebbf" stroke="#1b4556" stroke-width="2"/><path d="M29 43H16L33 9l18-1zM-34-19h14L-3-8h-26z" fill="#df7349"/></g>
+<path d="M0 223q22-52 66-36 42-49 89 6 35-20 70 16 50 0 65 31H0zM395 240q6-29 44-24 26-32 64-19 39-37 97-22v65z" fill="#f6d596"/>
+<path d="M0 223q70-41 129-4 60-3 88 21H0zM486 240q57-36 114-24v24z" fill="#d3854a"/>
+<path fill="#fff" opacity=".23" style="mix-blend-mode:soft-light" filter="url(#paper)" d="M0 0H600V240H0Z"/>
+</svg>

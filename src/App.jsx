@@ -1,3 +1,6 @@
+import LoadingBubble from "./SearchProgress.jsx";
+import { progressUpdate } from "./searchProgress.js";
+import ResearchIcon from "./ResearchIcon.jsx";
 import { guidedPlannerQuestions, plannerDetailPrompt, plannerAnswerLine, researchSpecForFollowup } from "./guidedPlanner.js";
 import { unconfirmedSourceDiscovery } from "./sourceSearchStatus.js";
 import { SourceFeedbackProvider } from "./SourceFeedback.jsx";
@@ -68,9 +71,9 @@ const DEFAULT_FOLDER_ID = "general";
 
 const INITIAL_TOPIC = "";
 const TRY_PROMPTS = [
-  { label: "Find studies", icon: "plan", prompt: "How does urban tree cover affect summer temperatures?" },
-  { label: "Size a market", icon: "sources", prompt: "What is the U.S. market size for used college textbooks?" },
-  { label: "Find statistics", icon: "answerSources", prompt: "How many U.S. students study abroad each year?" },
+  { label: "Find studies", icon: "study", image: "canopy", prompt: "How does urban tree cover affect summer temperatures?" },
+  { label: "Size a market", icon: "market", image: "books", prompt: "What is the U.S. market size for used college textbooks?" },
+  { label: "Find statistics", icon: "chart", image: "globe", prompt: "How many U.S. students study abroad each year?" },
 ];
 
 const FALLBACK_SEARCH_TOOLS = [
@@ -188,28 +191,6 @@ function readFolders() {
 function initialTopicFromUrl() {
   const params = new URLSearchParams(window.location.search);
   return params.get("topic") || INITIAL_TOPIC;
-}
-
-function LoadingBubble({ progress }) {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    const started = Date.now();
-    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const concepts = [...(progress?.concepts || []), progress?.population].filter(Boolean);
-  const searching = progress?.stage === "searching";
-  const ranking = progress?.stage === "ranking";
-  // Keep the concepts visible once known; ranking follows searching.
-  const [lastConcepts, setLastConcepts] = useState([]);
-  useEffect(() => { if (concepts.length) setLastConcepts(concepts); }, [concepts.join("|")]);
-  return (
-    <div className="bubble assistant loading-bubble" role="status" aria-live="polite">
-      <span className="typing-text">{ranking ? "Ranking results by how well they answer your question" : searching ? "Searching the ZSR catalog" : "Reading your question"}<span className="typing-dots" aria-hidden="true">...</span></span>
-      {(searching || ranking) && lastConcepts.length > 0 && <span className="loading-concepts">For: {lastConcepts.join(" · ")}</span>}
-      {elapsed >= 8 && <span className="loading-slow">Still working. The library catalog can be slow; results appear as soon as they arrive.</span>}
-    </div>
-  );
 }
 
 function ModeSelector({ value, onChange, accessScope, onAccessScopeChange, responseStyle, onResponseStyleChange, providerStatus, compact = false }) {
@@ -1362,7 +1343,7 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
       const finalPayload = await requestChatReply(requestPayload, {
         signal: controller.signal,
         onStatus: (event) => {
-          if (!controller.signal.aborted && requestRef.current === controller) setSearchProgress(event);
+          if (!controller.signal.aborted && requestRef.current === controller) setSearchProgress(previous => progressUpdate(previous, event));
         },
         onSources: (payload) => {
           if (controller.signal.aborted || requestRef.current !== controller) return;
@@ -1659,24 +1640,26 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
 
         <nav className="research-toolbar research-workspace-toolbar no-print" aria-label="Research actions">
           <button type="button" className={savedSourceCount ? "research-sources-action" : "research-sources-action is-empty"} onClick={() => openWorkspace("trail")}>
-            {Icon.workspace} My sources {savedSourceCount > 0 && <span>{savedSourceCount}</span>}
+            <ResearchIcon name="library" />My sources {savedSourceCount > 0 && <span>{savedSourceCount}</span>}
           </button>
-          <a href={LIBRARY_LINKS.zsrAsk} target="_blank" rel="noopener noreferrer">Ask a librarian</a>
+          <a href={LIBRARY_LINKS.zsrAsk} target="_blank" rel="noopener noreferrer"><ResearchIcon name="librarian" />Ask a librarian</a>
           <div className="research-view-switch" role="group" aria-label="Research workspace">
-            <button id="research-search-button" type="button" aria-pressed={workspaceView === "search"} aria-controls="research-search-view" onClick={() => switchResearchView("search")}>Search</button>
-            <button id="research-chat-button" type="button" aria-pressed={workspaceView === "chat"} aria-controls="research-chat-view" onClick={() => switchResearchView("chat")}>Research chat <span>AI</span></button>
+            <button id="research-search-button" type="button" aria-pressed={workspaceView === "search"} aria-controls="research-search-view" onClick={() => switchResearchView("search")}><ResearchIcon name="search" />Search</button>
+            <button id="research-chat-button" type="button" aria-pressed={workspaceView === "chat"} aria-controls="research-chat-view" onClick={() => switchResearchView("chat")}><ResearchIcon name="chat" />Research chat <span>AI</span></button>
           </div>
           <details className="research-export-menu" ref={toolsMenuRef}>
-            <summary>Tools</summary>
+            <summary><ResearchIcon name="settings" />Tools</summary>
             <div>
-              <button type="button" onClick={() => { toolsMenuRef.current.open = false; openWorkspace("brief"); }}>Assignment brief</button>
+              <button type="button" onClick={() => { toolsMenuRef.current.open = false; openWorkspace("history"); }}><ResearchIcon name="history" />Search history</button>
+              <button type="button" onClick={() => { toolsMenuRef.current.open = false; openWorkspace("review"); }}><ResearchIcon name="review" />Review saved work</button>
+              <button type="button" onClick={() => { toolsMenuRef.current.open = false; openWorkspace("brief"); }}><ResearchIcon name="paper" />Assignment brief</button>
               {hasConversation && <>
-                <button type="button" onClick={copyPlan}>Copy research plan</button>
-                <button type="button" onClick={downloadPlan}>Download plan</button>
-                <button type="button" onClick={() => window.print()}>Print plan</button>
+                <button type="button" onClick={copyPlan}><ResearchIcon name="copy" />Copy research plan</button>
+                <button type="button" onClick={downloadPlan}><ResearchIcon name="download" />Download plan</button>
+                <button type="button" onClick={() => window.print()}><ResearchIcon name="print" />Print plan</button>
               </>}
-              {handoffPayload.topic && <button type="button" onClick={() => { toolsMenuRef.current.open = false; setHandoffOpen(true); }}>Prepare librarian handoff</button>}
-              <button type="button" onClick={sharePlan}>Share Navigator link</button>
+              {handoffPayload.topic && <button type="button" onClick={() => { toolsMenuRef.current.open = false; setHandoffOpen(true); }}><ResearchIcon name="librarian" />Prepare librarian handoff</button>}
+              <button type="button" onClick={sharePlan}><ResearchIcon name="link" />Share Navigator link</button>
               <LocalStudyPanel enabled={studyEnabled} onToggle={(enabled) => { enabled ? studyRef.current.start() : studyRef.current.stop(); setStudyEnabled(enabled); setActionNotice(enabled ? "Local review recording is on. Run a search, then mark a checked source useful." : "Local review recording stopped."); }} onExport={() => downloadText("zsr-usability-session.json", studyRef.current.exportJson())} onClear={() => { studyRef.current.clear(); setStudyEnabled(false); setActionNotice("Local review session cleared."); }} />
             </div>
           </details>
@@ -1727,13 +1710,15 @@ function ResearchApp({ privateMode, onPrivacyChange }) {
                   <button type="submit" disabled={!input.trim() || loading} aria-label="Start research"><span className="start-label">Start research</span> {Icon.arrowRight}</button>
                 </div>
                 <div className="try-prompts" aria-label="Quick start prompts">
-                  {TRY_PROMPTS.map(({ label, prompt, icon }) => (
+                  {TRY_PROMPTS.map(({ label, prompt, icon, image }) => (
                     <button key={label} type="button" onClick={() => {
                       setInput(prompt);
                       inputRef.current?.focus();
                     }}>
-                      <strong>{Icon[icon]}{label}{Icon.arrowRight}</strong>
-                      <span>{prompt}</span>
+                      <span className="prompt-art"><img src={`/illustrations/${image}.svg`} alt="" width="600" height="240" /></span>
+                      <span className="prompt-info"><strong><ResearchIcon name={icon} />{label}<ResearchIcon name="arrow" /></strong>
+                        <span>{prompt}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
