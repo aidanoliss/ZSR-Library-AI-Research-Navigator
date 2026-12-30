@@ -211,6 +211,9 @@ dialog.source-preview-dialog[open] {
 }
 .zsr-app .conversation .bubble.search-activity {
   display: block; border: 0; padding: 18px 8px; box-shadow: none; background: transparent;
+  /* Reserve room at submission so the initial scroll can clear the sticky
+     composer before provider events arrive, with no later forced scrolling. */
+  min-height: max(350px, calc(100svh - 304px));
   width: min(100%, 820px); font: 400 .95rem/1.55 system-ui,sans-serif; color: #65645c; overflow-wrap: anywhere;
 }
 .activity-heading { display: flex; align-items: center; gap: 10px; color: #736e63; font-variant-numeric: tabular-nums; }
@@ -235,7 +238,7 @@ dialog.source-preview-dialog[open] {
 .activity-step.current { font-weight: 540; color: #302b21; }
 .current .activity-marker { color: #8e6b27; }
 .current .activity-marker i { background: #ac7f26; border-radius: 2px; width: 8px; height: 8px; }
-.activity-terms { margin-top: 5px; color: #595649; font-size: .85rem; }
+.activity-terms { margin-top: 2px; color: #595649; font-size: .85rem; }
 .lookup-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 4px; align-items: flex-start; }
 .search-activity .lookup-chip, .search-activity .lookup-chips button {
   box-sizing: border-box; margin: 0; padding: 0; max-width: 100%; min-width: 0; border: 1px solid #dfdbd1;

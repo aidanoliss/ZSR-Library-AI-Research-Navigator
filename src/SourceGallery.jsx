@@ -4,7 +4,7 @@ import { sourceAuthors, sourceJournal } from "./sourceResultView.js";
 import { sourcePublicationYear } from "./sourceAssessment.js";
 import { describeSourceRole } from "./sourceLearning.js";
 import { sourceKey, whereToStart } from "./whereToStart.js";
-import { abstractContent, sourceArtwork, sourceChartData } from "./sourceVisuals.js";
+import { abstractContent, previewIndices, previewWarning, sourceArtwork, sourceChartData } from "./sourceVisuals.js";
 import SourceFitSummary from "./SourceFitSummary.jsx";
 import SourceIdentityNotice from "./SourceIdentityNotice.jsx";
 import SourceThumbnail from "./SourceThumbnail.jsx";
@@ -108,7 +108,8 @@ export default function SourceGallery({ groups, selectRecord, spec, incomplete, 
   const indexByKey = new Map(records.map((record, index) => [sourceKey(record), index]));
   const picks = (guide?.picks || []).map(pick => indexByKey.get(pick.key)).filter(Number.isInteger);
   // A partial set can still be previewed. Do not imply these are ranked recommendations.
-  const featured = picks.length ? picks : records.slice(0, 3).map((_, index) => index);
+  const featured = previewIndices(records, picks, spec);
+  const recommendationsOnly = picks.length === featured.length;
   const used = new Set();
   const art = new Map();
   for (const index of featured) {
@@ -123,7 +124,7 @@ export default function SourceGallery({ groups, selectRecord, spec, incomplete, 
   const index = indexByKey.get(previewKey);
   return <section className="visual-results" aria-label="Explore sources">
     <div className="visual-results-head">
-      <h3>{charts ? "Results at a glance" : picks.length ? "Where to start" : "Source previews"}</h3>
+      <h3>{charts ? "Results at a glance" : recommendationsOnly ? "Where to start" : "Source previews"}</h3>
       <div role="group" aria-label="Results display">
         <button type="button" aria-pressed={!charts} onClick={() => setCharts(false)}><ResearchIcon name="cards" />Previews</button>
         <button type="button" aria-pressed={charts} onClick={() => setCharts(true)}><ResearchIcon name="chart" />Charts</button>
@@ -133,14 +134,15 @@ export default function SourceGallery({ groups, selectRecord, spec, incomplete, 
     {charts ? <ResultCharts records={records} onPreview={onPreview} /> : <div className="preview-grid" data-count={featured.length}>
       {featured.map(i => {
         const { record, illustration, reason } = items[i];
-        const identityIssue = record.identityCheck?.status === "title-difference";
+        const warning = previewWarning(record);
+        const abstract = abstractContent(record);
         return <button className="preview-card" key={sourceKey(record)} type="button" aria-haspopup="dialog"
-          aria-label={["Preview " + (record.title || "untitled source"), identityIssue ? "Check title against DOI" : reason].filter(Boolean).join(". ")} onClick={() => onPreview(sourceKey(record))}>
+          aria-label={["Preview " + (record.title || "untitled source"), warning || reason].filter(Boolean).join(". ")} onClick={() => onPreview(sourceKey(record))}>
           <SourceThumbnail source={record} illustration={illustration} />
           <span className="preview-card-copy">
-            <span className="preview-type">{sourcePublicationYear(record) || "Undated"} · {abstractContent(record).text ? "Abstract available" : "Record only"}</span>
+            <span className="preview-type">{sourcePublicationYear(record) || "Undated"} · {!abstract.text ? "Record only" : abstract.partial ? "Abstract excerpt" : "Abstract available"}</span>
             <strong>{record.title || "Untitled source"}</strong>
-            {identityIssue ? <span className="preview-warning">Check title against DOI</span> :
+            {warning ? <span className="preview-warning">{warning}</span> :
               reason ? <span className="preview-recommendation">{reason}</span> :
               <span className="preview-recommendation">Check relevance and scope in the original.</span>}
             <span className="preview-card-action"><ResearchIcon name="eye" />Preview<ResearchIcon name="arrow" /></span>

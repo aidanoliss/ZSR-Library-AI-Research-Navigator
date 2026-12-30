@@ -79,7 +79,7 @@ test("refinement protects exact phrases, known works, and named population facet
   assert.equal(buildSearchRefinement({ ...spec, concepts: [{ ...spec.concepts[0], source: "vocabulary" }] }), null);
 });
 
-import { abstractContent, sourceChartData, sourceArtwork, studyAbroadTotals } from "../src/sourceVisuals.js";
+import { abstractContent, previewIndices, previewWarning, sourceChartData, sourceArtwork, studyAbroadTotals } from "../src/sourceVisuals.js";
 
 test("charts count exactly the filtered records including unknown metadata and trace bar selections", () => {
   const rows = [{ title: "Urban forest", date: "2024", type: "article", abstractText: "Example" },
@@ -93,4 +93,15 @@ test("charts count exactly the filtered records including unknown metadata and t
   assert.equal(sourceArtwork(rows[0]), "canopy");
   assert.equal(sourceArtwork({ title: "https://unsafe.invalid/path" }), "books");
   assert.ok(studyAbroadTotals.every(row => row.value > 0 && ["opendoorsdata.org", "www.iie.org"].includes(new URL(row.href).hostname)));
+});
+
+test("related previews preserve warnings and never promote conflicting or unrelated records", () => {
+  const matchExplanation = { status: "meets", missingConcepts: [] };
+  const first = { title: "Strongest match", matchExplanation, sourceAssessment: { status: "meets" } };
+  const related = { title: "Unconfirmed sample", matchExplanation, sourceAssessment: { status: "unverified", checks: [{ id: "population", status: "unverified" }] } };
+  const records = [first, { matchExplanation: { status: "mismatch" } }, related];
+  assert.deepEqual(previewIndices(records, [0]), [0, 2]);
+  assert.deepEqual(previewIndices(records, [0], { knownItem: { title: first.title } }), [0]);
+  assert.equal(previewWarning(related), "Population not confirmed");
+  assert.equal(previewWarning({ ...related, identityCheck: { status: "title-difference" } }), "Check title against DOI · Population not confirmed");
 });

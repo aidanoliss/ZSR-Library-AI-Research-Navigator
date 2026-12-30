@@ -1,4 +1,5 @@
-import { sourcePublicationYear } from "./sourceAssessment.js";
+import { sourcePublicationYear, sourceRequestFitTier } from "./sourceAssessment.js";
+import { sourceFitSummary } from "./sourceFitFeedback.js";
 import { sourceTypeKey, sourceTypeLabel } from "./sourceResultView.js";
 
 // Illustrations are local editorial art. They never enter citation or evidence data.
@@ -21,6 +22,28 @@ export function abstractContent(record) {
   const text = String(record.abstractText || "").trim();
   const excerpt = String(record.abstractExcerpt || "").trim();
   return { text: text || excerpt, partial: !text || Boolean(record.abstractTruncated) };
+}
+
+// Extra previews let students compare related records. They are never
+// added to whereToStart's recommendations or treated as verified matches.
+export function previewIndices(records, picks, spec = {}) {
+  if (!picks.length) return records.slice(0, 3).map((_, index) => index);
+  if (spec.knownItem) return picks;
+  const indices = new Set(picks);
+  for (let i = 0; i < records.length && indices.size < 3; i++) {
+    if (sourceRequestFitTier(records[i]) >= 2) indices.add(i);
+  }
+  return [...indices];
+}
+
+export function previewWarning(record) {
+  const warnings = [];
+  if ((record.identityCheck?.observedStatus || record.identityCheck?.status) === "title-difference") warnings.push("Check title against DOI");
+  const checks = sourceFitSummary(record.sourceAssessment).attention;
+  warnings.push(...checks.map(check => check.message));
+  if (!checks.length && record.matchExplanation?.missingFacets?.length) warnings.push("Check the requested scope");
+  if (record.matchExplanation?.missingConcepts?.length) warnings.push("Partial topic match");
+  return warnings.join(" · ");
 }
 
 // Input is the filtered, edition-selected set, including items behind Show more.
