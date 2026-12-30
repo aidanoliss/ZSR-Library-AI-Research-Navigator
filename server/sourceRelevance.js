@@ -256,7 +256,7 @@ function sourceQualityBonus(result, researchSpec) {
     && /\b(?:barriers?|reasons?|determinants?|motivations?|motivators?|predictors?|facilitators?|perceived obstacles?|lack of access|availability)\b/i.test(evidence)) bonus += 35;
   // A distribution by demographic group cannot stand in for a national total.
   if (researchSpec?.mode === "data" && /^how many\b/i.test(question) && !/\b(?:by|breakdown|gender|race|ethnicity)\b/i.test(question)
-    && /\bby (?:gender|sex|race|age|institution|country|state)\b/i.test(result.title)) bonus -= 48;
+    && /\b(?:by (?:gender|sex|race|age|institutions?|country|state)|leading [^:]{0,36}institutions?,? by number)\b/i.test(result.title)) bonus -= 48;
   if (scholarly && (result.peerReviewed === true || result.quality?.peerReviewed === true)) bonus += 40;
   if (String(result.abstractText || result.abstractExcerpt || "").trim().length >= 80) bonus += 25;
   if (scholarly && NON_SCHOLARLY_VENUE.test(String(result.type || ""))) bonus -= 40;

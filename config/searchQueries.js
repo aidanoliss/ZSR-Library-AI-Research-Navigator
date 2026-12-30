@@ -20,8 +20,16 @@ export function sourceQueryVariants(spec) {
   };
   const population = clean(spec.facets?.population).toLowerCase();
   const campusAlias = spec.mode === "scholarly" && Object.hasOwn(campusAliases, population) && !/\bundergraduates?\b|["“]/i.test(spec.topic || "") && campusAliases[population];
+  // Some databases describe the decision instead of the process. Keep
+  // international travel explicit and require planning or destination choice.
+  const destinationChoice = concept => !concept.exactPhrase
+    && /^(?:planning travel abroad|international travel planning)$/i.test(concept.preferredTerm)
+    && (concept.synonyms || []).includes("international destination choice");
   const compile = (variant) => {
     const expressions = researchConceptExpressions(spec, (concept, index) => {
+      if (variant === "decision" && destinationChoice(concept)) {
+        return '((international OR overseas OR outbound) AND (tourism OR travel) AND (planning OR "destination choice"))';
+      }
       const synonyms = concept.exactPhrase ? [] : (concept.synonyms || []).map(clean).filter(Boolean);
       const terms = variant === "expanded"
         ? [concept.preferredTerm, ...synonyms.slice(0, spec.searchExpansion === "full-synonyms" ? 5 : 3)]
@@ -31,7 +39,7 @@ export function sourceQueryVariants(spec) {
     });
     for (const facet of researchFacetExpressions(spec)) {
       if (expressions.some((expression) => expression.toLowerCase().includes(facet.toLowerCase()))) continue;
-      expressions.push(variant === "expanded" && campusAlias && facet.toLowerCase() === formatResearchTerm(population) ? campusAlias : facet);
+      expressions.push((variant === "expanded" || variant === "decision") && campusAlias && facet.toLowerCase() === formatResearchTerm(population) ? campusAlias : facet);
     }
     return expressions.join(" AND ");
   };
@@ -42,8 +50,9 @@ export function sourceQueryVariants(spec) {
   // on the behavior itself, alongside the same concepts and required facets.
   const usage = spec.mode === "scholarly" && canonical && asksAboutToolUse(spec)
     ? canonical + ' AND ("usage patterns" OR "user behavior" OR perceptions OR adoption OR acceptance)' : "";
+  const decision = concepts.some(destinationChoice) ? compile("decision") : "";
   const primary = spec.searchExpansion === "full-synonyms" ? [expanded, canonical] : [canonical, expanded];
-  return [...new Set([...primary, usage, ...swaps])].filter(Boolean).slice(0, 5);
+  return [...new Set([...primary, decision, usage, ...swaps])].filter(Boolean).slice(0, 5);
 }
 
 /**

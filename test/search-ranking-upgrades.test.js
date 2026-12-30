@@ -144,3 +144,28 @@ test("AI alternatives retain the action and location, even when a broader term w
   const textbooks = buildResearchSpec("What is the U.S. market size for used college textbooks?");
   assert.equal(applyAssistedInterpretation(textbooks, { concepts: [{ preferredTerm: "used textbooks" }] }), textbooks);
 });
+
+test("destination decisions retain travel scope and distinguish international from domestic evidence", () => {
+  const spec = buildResearchSpec("How do college students use social media when planning travel abroad?");
+  const queries = sourceQueryVariants({ ...spec, excludedTerms: ["business travel"] });
+  assert.ok(queries.slice(0, 3).some(q => q.includes("outbound") && q.includes("destination choice")));
+  assert.ok(queries.every(q => q.includes("college students") && q.includes('NOT "business travel"') && q.includes("social media")));
+  const record = { title: "Social media and student tourism", type: "article", abstractText: "We interviewed university students about international destination choices." };
+  const domestic = { ...record, title: "Social media in domestic travel", abstractText: "We surveyed students about domestic destination choices." };
+  assert.deepEqual(rankSourceResults([domestic, record], spec).map(item => item.title), [record.title]);
+});
+
+test("wearable technology alone does not establish a fitness use or the country of the sample", () => {
+  const base = buildResearchSpec("What drives wearable fitness device adoption among U.S. college students?");
+  const spec = applyAssistedInterpretation(base, { concepts: [
+    { preferredTerm: "wearable fitness device", synonyms: ["smartwatch", "wearable technology", "activity tracker"] },
+    { preferredTerm: "adoption", synonyms: ["acceptance"] }
+  ] });
+  assert.deepEqual(spec.concepts[0].synonyms, ["fitness tracker", "activity tracker"]);
+  const local = { title: "Adoption of activity trackers by U.S. college students", type: "article" };
+  const abroad = { title: "Fitness tracker adoption among students", type: "article", abstractText: "This study examines the impact of prices on adoption among students of tertiary institutions in Malaysia." };
+  const unrelated = { title: "Acceptance of wearable technology for neurofeedback", type: "article" };
+  assert.deepEqual(rankSourceResults([abroad, unrelated, local], spec).map(item => item.title), [local.title]);
+  const mixed = { ...abroad, abstractText: "This study compares students in the United States with students in Malaysia." };
+  assert.equal(rankSourceResults([mixed], spec).length, 1);
+});

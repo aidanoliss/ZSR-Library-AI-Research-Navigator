@@ -563,12 +563,13 @@ function normalizeExampleRequest(value) {
 const conceptAlternatives = new Map([
   ["digital tools", ["digital technologies", "online tools"]],
   ["career planning", ["career development planning", "career exploration"]],
-  ["planning travel abroad", ["international travel planning", "planning overseas travel"]],
-  ["international travel planning", ["planning travel abroad", "planning overseas travel"]],
+  ["planning travel abroad", ["international travel planning", "planning overseas travel", "international destination choice"]],
+  ["international travel planning", ["planning travel abroad", "planning overseas travel", "international destination choice"]],
   ["progress tracking", ["progress monitoring", "tracking progress"]],
   ["deadline reminders", ["due date reminders", "assignment deadline notifications"]],
   ["complete assignments", ["assignment completion", "completing assignments"]],
   ["wearable fitness device adoption", ["fitness tracker adoption", "fitness tracker acceptance", "intention to use fitness trackers", "adoption of wearable fitness technology"]],
+  ["wearable fitness device", ["fitness tracker", "activity tracker"]],
   ["wearable fitness devices", ["fitness trackers", "activity trackers"]],
   ["consumer motivation", ["buying motives", "purchase motivation", "purchasing drivers"]],
   ["hydration supplements", ["electrolyte supplements", "hydration powders", "electrolyte tablets"]],
@@ -588,6 +589,8 @@ export function studyAlternatives(term) {
 export function preservesConcept(term, alternative) {
   if (/\b(?:travel|trip|tourism)\b/i.test(term) && /\b(?:international|abroad|overseas|outbound)\b/i.test(term)
     && !/\b(?:international|abroad|overseas|outbound|foreign|cross-border)\b/i.test(alternative)) return false;
+  if (/\bfitness\b/i.test(term) && /\b(?:wearables?|trackers?)\b/i.test(term)
+    && !/\b(?:fitness|activity track(?:er|ers|ing)|physical activity)\b/i.test(alternative)) return false;
   if (/\badoption\b/i.test(term) && /\b(?:devices?|fitness|technolog\w*|wearables?|trackers?)\b/i.test(term)
     && !/\b(?:devices?|fitness|technolog\w*|wearables?|trackers?)\b/i.test(alternative)) return false;
   if (/\badoption\b/i.test(term) && !/\b(?:adopt\w*|uptake|acceptance|intentions?|willingness)\b/i.test(alternative)) return false;

@@ -259,7 +259,9 @@ export function sourcePeriodCheck(source, timePeriod, publicationYear) {
 
 const COUNTRY_NAMES = [
   "australia", "bangladesh", "brazil", "canada", "china", "france", "germany",
-  "india", "japan", "kenya", "mexico", "new zealand", "south africa", "united kingdom", "united states",
+  "india", "indonesia", "italy", "japan", "kenya", "malaysia", "mexico", "netherlands", "new zealand",
+  "nigeria", "pakistan", "philippines", "singapore", "south africa", "south korea", "spain", "thailand",
+  "united kingdom", "united states", "vietnam",
 ];
 
 function geoText(text) {
@@ -316,8 +318,12 @@ export function sourceGeographyCheck(source, geography) {
   const conflictingLocation = studyLocation(otherCountries, "(?=\\s*(?:[.!?;:]|$))");
   const conflict = canConflict && passages.find((statement) => {
     const scope = geoText(statement);
+    // "Impact of X in Y" may refer to a topic. "Among students at
+    // universities in Y" explicitly locates the sample.
+    const sampleSetting = /\b(?:among|of|surveyed|recruited|interviewed) (?:\d+ )?(?:college |university |tertiary )?(?:students|undergraduates|participants)(?: (?:of|at|from) (?:tertiary |higher education )?(?:institutions|universities|colleges))? (?:in|across|from)\b/.test(scope);
     return conflictingLocation.test(scope) && !AMBIGUOUS_STUDY_DESCRIPTION.test(scope)
-      && !/\b(?:compar\w*|cross national|multinational|international|worldwide|global|multiple countries|import\w*|export\w*|refer\w*|impact of)\b/.test(scope);
+      && (sampleSetting || !/\bimpact of\b/.test(scope))
+      && !/\b(?:compar\w*|cross national|multinational|international|worldwide|global|multiple countries|import\w*|export\w*|refer\w*)\b/.test(scope);
   });
   return { id: "geography", label: "Study geography", status: passage ? "meets" : conflict ? "mismatch" : "unverified",
     detail: passage ? `The provider title or study description places this work in the requested geography (${geography}): “${clean(passage).slice(0, 260)}”. Verify its coverage in the source.`
