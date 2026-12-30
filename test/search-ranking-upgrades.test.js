@@ -169,3 +169,11 @@ test("wearable technology alone does not establish a fitness use or the country 
   const mixed = { ...abroad, abstractText: "This study compares students in the United States with students in Malaysia." };
   assert.equal(rankSourceResults([mixed], spec).length, 1);
 });
+
+test("issue introductions cannot impersonate a study through pooled abstract keywords", () => {
+  const spec = buildResearchSpec("How do college students use social media when planning travel abroad?");
+  const issue = { type: "article", title: "EDITORIAL", abstractText: "In this issue one article covers use of social media. The next concerns international travel planning." };
+  const study = { type: "article", title: "Social media and international travel planning among college students" };
+  assert.deepEqual(rankSourceResults([issue, study], spec).map(s => s.title), [study.title]);
+  assert.equal(rankSourceResults([issue], { ...spec, topic: "Find editorials about international travel planning and social media" }).length, 1);
+});

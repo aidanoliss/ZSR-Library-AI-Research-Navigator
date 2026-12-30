@@ -265,7 +265,13 @@ function sourceQualityBonus(result, researchSpec) {
 
 /** Rank the complete deduplicated pool against the original question, independent of query order. */
 export function rankSourceResults(results, researchSpec, limit = 10) {
-  const ranked = uniqueSourceResults(results).map((result, position) => {
+  // Issue introductions can describe several unrelated papers. Their pooled
+  // keywords must not substitute for one study answering the question.
+  const skipFrontMatter = researchSpec?.mode === "scholarly" && !researchSpec.knownItem
+    && !/\b(?:editorials?|editor['’]s notes?|table of contents|front matter)\b/i.test(researchSpec.topic || "");
+  const ranked = uniqueSourceResults(results).filter(result => !skipFrontMatter ||
+    !/^(?:editorial|editor['’]s note|from the editor|table of contents|front matter)[.!:]?$/i.test((result.title || "").trim())
+  ).map((result, position) => {
     const sourceAssessment = assessSourceRequirements(result, researchSpec || {});
     const matchExplanation = assessSourceRelevance(result, researchSpec);
     const coverage = matchExplanation.matchedConcepts.length / Math.max(1, matchExplanation.matchedConcepts.length + matchExplanation.missingConcepts.length);
