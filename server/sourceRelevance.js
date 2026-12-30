@@ -250,6 +250,13 @@ const NON_SCHOLARLY_VENUE = /\b(?:newsletter|magazine|trade (?:publication|journ
 function sourceQualityBonus(result, researchSpec) {
   const scholarly = (researchSpec?.mode || "scholarly") === "scholarly";
   let bonus = usageIntentBonus(result, researchSpec);
+  const question = researchSpec?.topic || "";
+  const evidence = [result.title, result.abstractText || result.abstractExcerpt].join(" ");
+  if (scholarly && /\b(?:why|barriers?|motivations?|what (?:drives|motivates|explains|prevents))\b/i.test(question)
+    && /\b(?:barriers?|reasons?|determinants?|motivations?|motivators?|predictors?|facilitators?|perceived obstacles?|lack of access|availability)\b/i.test(evidence)) bonus += 35;
+  // A distribution by demographic group cannot stand in for a national total.
+  if (researchSpec?.mode === "data" && /^how many\b/i.test(question) && !/\b(?:by|breakdown|gender|race|ethnicity)\b/i.test(question)
+    && /\bby (?:gender|sex|race|age|institution|country|state)\b/i.test(result.title)) bonus -= 48;
   if (scholarly && (result.peerReviewed === true || result.quality?.peerReviewed === true)) bonus += 40;
   if (String(result.abstractText || result.abstractExcerpt || "").trim().length >= 80) bonus += 25;
   if (scholarly && NON_SCHOLARLY_VENUE.test(String(result.type || ""))) bonus -= 40;

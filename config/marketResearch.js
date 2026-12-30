@@ -25,6 +25,15 @@ export function marketResearchIntent(text) {
   return "";
 }
 
+// A question about reasons can be answered by an empirical study. Keep
+// numerical and explicitly commercial requests in the data/report lane.
+export function asksForBehavioralEvidence(text) {
+  const topic = normalizeGeographyAbbreviations(text).trim();
+  if (marketResearchIntent(topic) !== "consumer" || COUNT_QUESTION.test(topic) || FREQUENCY_QUESTION.test(topic)) return false;
+  if (/\b(?:reports?|statistics?|trends?|data(?:sets?)?|market research|survey results?|rates?|percent(?:ages?)?|how (?:many|often|much))\b/i.test(topic)) return false;
+  return /\b(?:why|what (?:drives|predicts|motivates|influences|affects|explains|prevents)|motivations?|barriers?|reasons?|determinants?|drivers?|predictors?)\b/i.test(topic);
+}
+
 export const MARKET_RESOURCES = Object.freeze({
   ibisworld: {
     name: "IBISWorld",
@@ -93,6 +102,6 @@ export function marketResearchSubject(value, kind) {
   if (kind === "statistics" && COUNT_QUESTION.test(topic)) {
     return topic.replace(COUNT_QUESTION, "").replace(/\s+(?:(?:in )?each|a|per) year(?=[?.!]*$)/i, "").replace(/\b(?:students?)\s+(?:stud(?:y|ying|ied)|travel(?:ed|ing|led|ling)?)\s+abroad\b/i, "study abroad students");
   }
-  if (kind === "consumer") return topic.replace(/^how have (purchasing trends? .+?) changed\b/i, "$1").replace(/^what (?:drives|predicts|influences|affects)\s+/i, "");
+  if (kind === "consumer") return topic.replace(/^what motivates (.+?) to (?:buy|purchase) (.+)$/i, "consumer motivation and $1 and $2").replace(/^how have (purchasing trends? .+?) changed\b/i, "$1").replace(/^what (?:drives|predicts|influences|affects)\s+/i, "");
   return topic;
 }

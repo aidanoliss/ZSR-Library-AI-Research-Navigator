@@ -1,5 +1,5 @@
 import { canonicalGeography, normalizeGeographyAbbreviations } from "./geography.js";
-import { ADULT_AGE_RANGE, marketResearchIntent, marketResearchSubject } from "./marketResearch.js";
+import { ADULT_AGE_RANGE, asksForBehavioralEvidence, marketResearchIntent, marketResearchSubject } from "./marketResearch.js";
 import { normalizePlannerContext } from "./plannerContext.js";
 import { DEFAULT_MODE_ID } from "./libraryLinks.js";
 import { DEFAULT_SUBJECT_FOCUS_ID, SUBJECT_FOCUSES, resolveSubjectFocus } from "./subjectFocus.js";
@@ -41,6 +41,8 @@ const CANONICAL_CONCEPTS = [
   { id: "children", preferredTerm: "child*", synonyms: ["children", "pediatric"], pattern: /\b(children|child|pediatric)\b/i, facet: "population" },
   { id: "first-year-students", preferredTerm: "first-year students", synonyms: [], pattern: /\bfirst[- ]year (?:college |university |undergraduate )?students?\b/i, facet: "population" },
   { id: "women", preferredTerm: "women", synonyms: ["female participants"], pattern: /\bwomen\b(?=$|\s*[,.;:]|\s+(?:and|or|in|from|with|among|across|during)\b)/i, facet: "population" },
+  { id: "college-athletes", preferredTerm: "college athletes", synonyms: ["collegiate athletes", "university athletes"], pattern: /\b(?:college|collegiate|university) (?:student[- ]?)?athletes?\b/i, facet: "population" },
+  { id: "young-consumers", preferredTerm: "young consumers", synonyms: ["young buyers", "young shoppers"], pattern: /\byoung (?:consumers|buyers|shoppers)\b/i, facet: "population" },
   { id: "college-students", preferredTerm: "college students", synonyms: ["university students", "undergraduates"], pattern: /\b(college students?|university students?|undergraduates?(?: students?)?)\b/i, facet: "population" },
   { id: "older-adults", preferredTerm: "older adults", synonyms: ["elderly", "aging population"], pattern: /\b(older adults?|elderly|aging population)\b/i, facet: "population" },
   { id: "mental-health", preferredTerm: "mental health", synonyms: ["psychological well-being", "well-being", "wellbeing"], pattern: /\b(mental health|psychological well[- ]?being|well[- ]?being)\b/i },
@@ -220,7 +222,7 @@ export function inferExplicitModeRequest(text, fallback = DEFAULT_MODE_ID) {
   if (/^(?:compare|contrast)\b/i.test(value) && /\b(?:newspaper coverage|press coverage|news reports?)\b/i.test(value) && !/\b(?:studies|research|scholarly|peer[- ]reviewed|journal articles?)\b/i.test(value)) return "news";
   if (/^(?:(?:primary|original|raw|open|public|longitudinal|historical)\s+)*(?:datasets?|data sets?|statistics?|market data|survey data|numerical data)\b/i.test(value)) return "data";
   if (/^(?:company financials?|financial statements?|annual reports?|10-k|revenue and debt)\b/i.test(value)) return "data";
-  if (marketResearchIntent(value)) return explicitScholarly ? "scholarly" : "data";
+  if (marketResearchIntent(value)) return explicitScholarly || asksForBehavioralEvidence(value) ? "scholarly" : "data";
   if (/\b(?:market research|market growth|brand positioning|consumer preferences?|rolex|luxury watches?|energy drinks?)\b/i.test(value) &&
       !/\b(?:peer[- ]reviewed|scholarly|journal articles?)\b/i.test(value)) return "data";
   if (/^(?:(?:sources?|research)\s+for\s+(?:an?|the)\s+)?(?:policy memo|legal sources?|case law|statutes?|court decisions?)\b/i.test(value)) return "legal-policy";
@@ -566,9 +568,34 @@ const conceptAlternatives = new Map([
   ["progress tracking", ["progress monitoring", "tracking progress"]],
   ["deadline reminders", ["due date reminders", "assignment deadline notifications"]],
   ["complete assignments", ["assignment completion", "completing assignments"]],
-  ["wearable fitness device adoption", ["fitness tracker adoption", "adoption of wearable fitness technology"]],
+  ["wearable fitness device adoption", ["fitness tracker adoption", "fitness tracker acceptance", "intention to use fitness trackers", "adoption of wearable fitness technology"]],
+  ["wearable fitness devices", ["fitness trackers", "activity trackers"]],
+  ["consumer motivation", ["buying motives", "purchase motivation", "purchasing drivers"]],
+  ["hydration supplements", ["electrolyte supplements", "hydration powders", "electrolyte tablets"]],
   ["fitness tracker adoption", ["wearable fitness device adoption", "adoption of activity trackers"]],
 ]);
+
+export function studyAlternatives(term) {
+  const skipped = term.match(/^(?:skip|skipping|avoid|avoiding) ([\p{L} -]+)$/iu)?.[1];
+  return skipped
+    ? ["barriers to " + skipped + " use", skipped + " nonuse", "not using " + skipped, skipped + " avoidance"]
+    : conceptAlternatives.get(term.toLowerCase()) || [];
+}
+
+// AI vocabulary goes through the same checks during interpretation and
+// expansion. A related topic can make a useful suggestion without being a
+// safe replacement for a required concept in an OR clause.
+export function preservesConcept(term, alternative) {
+  if (/\b(?:travel|trip|tourism)\b/i.test(term) && /\b(?:international|abroad|overseas|outbound)\b/i.test(term)
+    && !/\b(?:international|abroad|overseas|outbound|foreign|cross-border)\b/i.test(alternative)) return false;
+  if (/\badoption\b/i.test(term) && /\b(?:devices?|fitness|technolog\w*|wearables?|trackers?)\b/i.test(term)
+    && !/\b(?:devices?|fitness|technolog\w*|wearables?|trackers?)\b/i.test(alternative)) return false;
+  if (/\badoption\b/i.test(term) && !/\b(?:adopt\w*|uptake|acceptance|intentions?|willingness)\b/i.test(alternative)) return false;
+  if (/\bsupplements?\b/i.test(term) && !/\b(?:supplements?|powders?|tablets?|capsules?|mixes)\b/i.test(alternative)) return false;
+  if (/^deadline reminders?$/i.test(term) && !/\b(?:deadlines?|due dates?)\b/i.test(alternative)) return false;
+  if (/\b(?:assignments?|coursework)\b/i.test(term) && !/\b(?:assignments?|coursework|homework)\b/i.test(alternative)) return false;
+  return true;
+}
 
 function genericConcepts(query) {
   // The full request has already been parsed. Reapplying request stripping to
@@ -591,7 +618,7 @@ function genericConcepts(query) {
     .map(({ preferredTerm, exactPhrase }, index) => ({
       id: `concept-${index + 1}-${preferredTerm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36)}`,
       preferredTerm,
-      synonyms: exactPhrase ? [] : [...(conceptAlternatives.get(preferredTerm.toLowerCase()) || [])],
+      synonyms: exactPhrase ? [] : [...studyAlternatives(preferredTerm)],
       required: true,
       source: "parsed",
       ...(exactPhrase ? { exactPhrase: true } : {}),
@@ -886,7 +913,7 @@ export function mergeSuppliedResearchSpec(baseSpec, supplied) {
       return {
         id: bounded(raw.id, 64) || `student-concept-${index + 1}-${slug}`,
         preferredTerm,
-        synonyms: [...new Set(synonyms)],
+        synonyms: raw.exactPhrase === true ? [] : [...new Set(synonyms)],
         required: raw.required !== false,
         source: "student-corrected",
         ...(raw.exactPhrase === true ? { exactPhrase: true } : {}),
@@ -1002,7 +1029,9 @@ export function applyAssistedInterpretation(baseSpec, fragment, { reasons = [], 
     return {
       id: `ai-${index + 1}-${slug}`,
       preferredTerm,
-      synonyms: [...new Set((concept.synonyms || []).map((synonym) => bounded(synonym, 80)).filter((synonym) => synonym && synonym.toLowerCase() !== preferredTerm.toLowerCase()))].slice(0, 4),
+      synonyms: [...new Set([...studyAlternatives(preferredTerm), ...(concept.synonyms || [])]
+        .map((synonym) => bounded(synonym, 80))
+        .filter((synonym) => synonym && synonym.toLowerCase() !== preferredTerm.toLowerCase() && preservesConcept(preferredTerm, synonym)))].slice(0, 4),
       required: true,
       source: "ai-interpreted",
     };
@@ -1010,6 +1039,12 @@ export function applyAssistedInterpretation(baseSpec, fragment, { reasons = [], 
     // A single target population is a facet, not a concept, unless it is a compared side.
     .filter((concept) => !population || comparisonTerms.includes(concept.preferredTerm.toLowerCase()) || concept.preferredTerm.toLowerCase() !== population.toLowerCase());
   if (!concepts.length) return baseSpec;
+  // Do not let a second interpretation silently turn used college textbooks
+  // into all used textbooks, or an overseas trip into domestic tourism.
+  const retained = [...concepts.map(item => item.preferredTerm), population || baseSpec.facets.population].join(" ");
+  const original = (baseSpec.concepts || []).map(item => item.preferredTerm).join(" ");
+  if (/\b(?:college|university|higher education)\b/i.test(original) && !/\b(?:college|university|tertiary|higher education|postsecondary|undergraduate)\b/i.test(retained)) return baseSpec;
+  if (/\b(?:abroad|overseas|outbound)\b/i.test(original) && !/\b(?:abroad|overseas|outbound|international|foreign)\b/i.test(retained)) return baseSpec;
   const sides = comparisonTerms.map((term) => concepts.find((concept) => concept.preferredTerm.toLowerCase() === term)).filter(Boolean);
   const facets = {
     ...baseSpec.facets,

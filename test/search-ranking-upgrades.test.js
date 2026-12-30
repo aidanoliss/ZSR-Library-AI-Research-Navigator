@@ -108,3 +108,39 @@ test("usage questions prefer observed behavior to building a tool without changi
   const neutral = buildResearchSpec("Digital tools for career planning among college students");
   assert.equal(rankSourceResults(studies, neutral)[0].title, studies[0].title);
 });
+
+import { applyAssistedInterpretation } from "../config/researchSpec.js";
+
+test("why questions search studies first while reports, frequency and explicit filters stay intact", () => {
+  for (const question of ["Why do young adults skip sunscreen?", "What drives adoption of wearable fitness technology?", "What motivates young consumers to buy hydration supplements?", "What predicts fitness app adoption?"]) {
+    assert.equal(buildResearchSpec(question).mode, "scholarly", question);
+    assert.equal(buildResearchSpec(question, { modeId: "data" }).mode, "data");
+  }
+  for (const question of ["How often do young adults skip sunscreen?", "Show reports on consumer motivations for buying sunscreen", "How have purchasing trends for pet technology changed in the United States?"]) {
+    assert.equal(buildResearchSpec(question).mode, "data", question);
+  }
+  const spec = buildResearchSpec("Find peer-reviewed studies on why college athletes skip sunscreen. Published since 2021.");
+  assert.equal(spec.sourceRequirements.peerReviewed, true);
+  assert.equal(spec.sourceRequirements.publicationYearFrom, 2021);
+  assert.equal(spec.facets.population, "college athletes");
+  const variants = sourceQueryVariants(spec);
+  assert.ok(variants.every(q => q.includes("college athletes")));
+  assert.ok(variants.some(q => q.includes("barriers") && q.includes("collegiate athletes")));
+  const lead = { title: "Sunscreen use and availability among collegiate athletes", type: "article", date: "2023", peerReviewed: true, abstractText: "We surveyed college athletes. Limited availability was a barrier to sunscreen use." };
+  assert.equal(rankSourceResults([lead, { ...lead, title: "Earlier study", date: "2019" }], spec).length, 1);
+});
+
+test("AI alternatives retain the action and location, even when a broader term would retrieve more records", () => {
+  const travel = buildResearchSpec("How do college students use social media when planning travel abroad?");
+  const expanded = expandSpecWithSuggestions(travel, { concepts: [{ term: "planning travel abroad", synonyms: ["trip planning", "outbound travel planning"] }] });
+  assert.ok(sourceQueryVariants(expanded).some(q => q.includes("outbound travel planning")));
+  assert.equal(rankSourceResults([{ title: "Social media for domestic trip planning among college students", type: "article" }], expanded).length, 0);
+  const adoption = buildResearchSpec("What drives wearable fitness device adoption among U.S. college students?");
+  const interpreted = applyAssistedInterpretation(adoption, { concepts: [
+    { preferredTerm: "wearable fitness devices" }, { preferredTerm: "adoption", synonyms: ["usage", "uptake"] }
+  ] });
+  assert.deepEqual(interpreted.concepts[1].synonyms, ["uptake"]);
+  assert.equal(rankSourceResults([{ title: "Fitness tracker usage in exercise research", type: "article" }], interpreted).length, 0);
+  const textbooks = buildResearchSpec("What is the U.S. market size for used college textbooks?");
+  assert.equal(applyAssistedInterpretation(textbooks, { concepts: [{ preferredTerm: "used textbooks" }] }), textbooks);
+});

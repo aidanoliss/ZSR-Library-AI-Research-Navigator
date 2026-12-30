@@ -290,6 +290,10 @@ function geographyStatements(source) {
 /** Geography must describe this work's setting, rather than an affiliation or background citation. */
 export function sourceGeographyCheck(source, geography) {
   if (!clean(geography)) return null;
+  if (source.sourceKind === "statistics" && source.tableScope && source.provenance?.tableGeography === canonicalGeography(geography)) {
+    return { id: "geography", label: "Table geography", status: "meets",
+      detail: "Navigator indexed this public table for " + source.provenance.tableGeography + ". Verify the population and coverage in the original table." };
+  }
   const aliases = geographyAliases(geography);
   const location = studyLocation(aliases);
   const attributableLocation = new RegExp(`\\b(?:${placePattern(aliases)}) (?:based (?:in |at )?|(?:college |university )?(?:students?|participants?|consumers?|residents?|schools?|markets?)\\b)`, "i");

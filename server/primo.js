@@ -288,6 +288,11 @@ function inferredSourceKind(result, modeId) {
   // Document type is not the topic or method discussed in an abstract. In
   // particular, statistics, interviews and emotion regulation describe many
   // ordinary journal articles; they must not reclassify those records.
+  const genre = type.replace(/[-_]+/g, " ").trim();
+  if (/^(?:market|industry|sector|consumer) (?:research |analysis )?reports?$/.test(genre)
+    || (/^reports?$/.test(genre) && /\b(?:market|industry|sector) (?:research |analysis )?reports?\b/i.test(result.title || ""))) {
+    return SOURCE_KINDS.MARKET_REPORT;
+  }
   if (/dataset|data set|statistics|survey data|numeric data/.test(type)) return SOURCE_KINDS.DATASET;
   if (/case law|court decision|statute|legislation|regulation|legal document|law review/.test(type)) {
     return /case law|court decision|statute|legislation|regulation|legal document/.test(type)
@@ -315,13 +320,16 @@ function resultMatchesMode(result, modeId) {
   if (modeId === "scholarly") return [SOURCE_KINDS.SCHOLARLY_ARTICLE, SOURCE_KINDS.BOOK_CHAPTER].includes(kind);
   if (modeId === "books") return [SOURCE_KINDS.BOOK, SOURCE_KINDS.BOOK_CHAPTER, SOURCE_KINDS.CATALOG_RECORD].includes(kind);
   if (modeId === "news") return kind === SOURCE_KINDS.NEWS;
-  if (modeId === "data") return [SOURCE_KINDS.DATASET, SOURCE_KINDS.STATISTICS].includes(kind);
+  if (modeId === "data") return [SOURCE_KINDS.DATASET, SOURCE_KINDS.STATISTICS, SOURCE_KINDS.MARKET_REPORT].includes(kind);
   if (modeId === "primary") return [SOURCE_KINDS.PRIMARY_SOURCE, SOURCE_KINDS.ARCHIVAL, SOURCE_KINDS.LEGAL_PRIMARY].includes(kind);
   if (modeId === "legal-policy") return [SOURCE_KINDS.LEGAL_PRIMARY, SOURCE_KINDS.LEGAL_SECONDARY].includes(kind);
   return true;
 }
 
-function normalizeCatalogQuery(query) {
+function normalizeCatalogQuery(query, spec) {
+  // The compiler already removed request prose. A second cleanup would
+  // corrupt required terms such as "on-campus housing" and quoted titles.
+  if (spec?.knownItem?.title || spec?.concepts?.length) return clean(query);
   return clean(query)
     .replace(/\b(can you|could you|please|find|provide|show|get|give me|list|recommend)\b/gi, " ")
     .replace(/\b(how|why|whether|ways?|affects?|influences?|impacts?)\b/gi, " ")
@@ -478,7 +486,7 @@ export function normalizePrimoDocs(
 ) {
   const mode = getSearchMode(modeId);
   const profile = discoveryProfile(mode.id, query);
-  const q = researchSpec?.knownItem?.title ? clean(query) : normalizeCatalogQuery(query);
+  const q = normalizeCatalogQuery(query, researchSpec);
   if (!q) return [];
   const wantsArticles = profile.tab === "Articles";
   const tokens = queryTokens(q);
@@ -629,7 +637,7 @@ export async function searchPrimo(query, limit = 10, modeId = DEFAULT_MODE_ID, s
   const options = { ...suppliedOptions, discoveryQuery: clean(query) };
   const mode = getSearchMode(modeId);
   const profile = discoveryProfile(mode.id, query);
-  const q = options.researchSpec?.knownItem?.title ? clean(query) : normalizeCatalogQuery(query);
+  const q = normalizeCatalogQuery(query, options.researchSpec);
   if (!ENABLED || !q) {
     reportDiscoveryOutcome(options, "Primo public", !ENABLED ? "disabled" : "not_requested");
     return [];

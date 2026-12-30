@@ -129,7 +129,7 @@ test("the data handoff keeps numeric age groups after model assistance", () => {
 });
 
 test("switching from consumer reports to studies changes the contract while retaining the search", () => {
-  const spec = buildResearchSpec("What drives wearable fitness device adoption among U.S. college students? Published since 2021.");
+  const spec = buildResearchSpec("What drives wearable fitness device adoption among U.S. college students? Published since 2021.", { modeId: "data" });
   const studies = relatedStudiesSpec(spec);
   assert.equal(spec.mode, "data");
   assert.equal(studies.mode, "scholarly");
@@ -153,4 +153,14 @@ test("related studies expand everyday language without dropping an explicit phra
   const wearable = relatedStudiesSpec(buildResearchSpec("What drives wearable fitness device adoption among U.S. college students?"));
   assert.ok(wearable.concepts[0].synonyms.includes("fitness tracker acceptance"));
   assert.ok(!wearable.concepts[0].synonyms.includes("fitness tracker use"));
+});
+
+import { resultDatabaseRecommendations } from "../src/resultDiscovery.js";
+
+test("report handoff preserves the year, and the supplementary route respects peer review", () => {
+  const market = buildResearchSpec("Show reports on the U.S. online used-textbook market in 2024");
+  assert.match(buildMarketSearchPhrase(market), /United States in 2024/);
+  const researchSpec = buildResearchSpec("Why do young adults skip sunscreen?");
+  assert.ok(resultDatabaseRecommendations({ researchSpec }).some(item => item.id === "mintel"));
+  assert.deepEqual(resultDatabaseRecommendations({ researchSpec: { ...researchSpec, sourceRequirements: { peerReviewed: true } } }), []);
 });

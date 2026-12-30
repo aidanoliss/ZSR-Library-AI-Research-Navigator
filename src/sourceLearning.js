@@ -14,6 +14,8 @@ export function describeSourceRole(source = {}) {
   if (/^(?:book|monograph|ebook)$/.test(type)) return role("book", "Book", `Provider type: ${type}. A book may synthesize research or present an original argument.`);
   if (/editorial|commentary|opinion|perspective/.test(type)) return role("commentary", "Commentary / opinion", `Provider type: ${type}. An argument or perspective does not itself establish an empirical result.`);
   if (/preprint|working paper|posted content/.test(type)) return role("preprint", "Preprint / working paper", `Provider type: ${type}. Publication and peer-review status need checking.`);
+  if (source.sourceKind === "market-report") return role("report", "Market report", "Check the report publisher, market definition, year and geographic scope.");
+  if (source.sourceKind === "statistics") return role("data", "Statistical table", "Check which population, years and unit of measurement the table covers.");
   if (/dataset/.test(type)) return role("data", "Dataset", `Provider type: ${type}. Inspect how the data were collected and what each variable measures.`);
   if (/newspaper|news article|^news$/.test(type)) return role("news", "News reporting", `Provider type: ${type}. Identify reporting, analysis, and opinion in the original publication.`);
   if (/primary source|archival|legal primary|manuscript/.test(type)) return role("primary", "Primary document", `Provider type: ${type}. Whether it is primary evidence depends on your research question and its original context.`);

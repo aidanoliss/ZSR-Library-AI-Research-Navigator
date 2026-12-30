@@ -107,7 +107,8 @@ function SourceRow({ onPreview, feedback, feedbackRequest, explorationAccessScop
     </div>
     <h4 className="source-result-title" tabIndex={-1}>{sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={openSource}>{result.title || "Untitled source"}</a> : result.title || "Untitled source"}</h4>
     <p className="source-result-meta">{metadata}</p></div></div>
-    {excerpt ? <p className="source-result-excerpt"><strong className="source-excerpt-label">Abstract</strong>{excerpt}</p> : <p className="source-no-abstract">No abstract available. Open the source to judge fit.</p>}
+    {result.tableScope ? <p className="source-result-excerpt"><strong className="source-excerpt-label">Public table · Navigator scope note</strong>{result.tableScope}</p>
+      : excerpt ? <p className="source-result-excerpt"><strong className="source-excerpt-label">Abstract</strong>{excerpt}</p> : <p className="source-no-abstract">No abstract available. Open the source to judge fit.</p>}
     {result.fulfillment && <p className="source-book-location"><strong>{result.fulfillment.statusLabel || "Check availability"}</strong>{result.fulfillment.location && <span>{result.fulfillment.location}</span>}{result.fulfillment.callNumber && <span>Call number: {result.fulfillment.callNumber}</span>}</p>}
     <SourceFitSummary assessment={assessment} />
     {result.identityCheck?.status === "title-difference" && <p className="source-check-summary"><strong>Citation details need checking.</strong> This title differs from the DOI registry. Open Source tools → Details before citing.</p>}

@@ -1,4 +1,4 @@
-import { formatResearchTerm, mergeSuppliedResearchSpec, buildResearchSpec, suggestedResearchVocabulary, deterministicHash } from "../config/researchSpec.js";
+import { preservesConcept, formatResearchTerm, mergeSuppliedResearchSpec, buildResearchSpec, suggestedResearchVocabulary, deterministicHash } from "../config/researchSpec.js";
 import { screenPromptOverride } from "./screen.js";
 import { ProviderError, createCircuitBreaker, providerHttpError, runProviderOperation } from "./providerResilience.js";
 
@@ -185,7 +185,7 @@ export function expandSpecWithSuggestions(spec, suggestions) {
   const concepts = spec.concepts.map((concept) => {
     const group = suggestions.concepts.find((item) => item.conceptId === concept.id || item.term === concept.preferredTerm);
     if (concept.exactPhrase || !group?.synonyms?.length) return concept;
-    return { ...concept, synonyms: [...new Set([...(concept.synonyms || []), ...group.synonyms])].slice(0, 7) };
+    return { ...concept, synonyms: [...new Set([...(concept.synonyms || []), ...group.synonyms.filter(term => preservesConcept(concept.preferredTerm, term))])].slice(0, 7) };
   });
   const next = { ...spec, concepts, searchExpansion: "full-synonyms", interpretation: { ...(spec.interpretation || {}), synonyms: "ai-suggested" } };
   delete next.planHash;

@@ -1,4 +1,5 @@
-import { mergeSuppliedResearchSpec, formatResearchTerm, researchConceptExpressions, researchFacetExpressions, researchSpecQuery, suggestedResearchVocabulary } from "../config/researchSpec.js";
+import { asksForBehavioralEvidence, MARKET_RESOURCES } from "../config/marketResearch.js";
+import { studyAlternatives, mergeSuppliedResearchSpec, formatResearchTerm, researchConceptExpressions, researchFacetExpressions, researchSpecQuery, suggestedResearchVocabulary } from "../config/researchSpec.js";
 
 const EXTRA_VOCABULARY = [
   ["wearables", "wearable technology", "wearable devices", "wearable sensors", "fitness trackers", "smartwatches"],
@@ -15,7 +16,7 @@ export function buildMarketSearchPhrase(spec) {
   if (spec?.comparison || spec?.excludedTerms?.length || spec?.methodRequirements?.include?.length || spec?.methodRequirements?.exclude?.length || spec?.facets?.method || required.some(exact)) {
     return researchSpecQuery(spec);
   }
-  const terms = [...required.map((concept) => concept.preferredTerm), spec?.facets?.population, spec?.facets?.geography].filter(Boolean);
+  const terms = [...required.map((concept) => concept.preferredTerm), spec?.facets?.population, spec?.facets?.geography, spec?.facets?.timePeriod].filter(Boolean);
   const phrases = [...new Map(terms.map((term) => [termKey(term), term.trim()])).values()];
   // Merge shared nouns only when the combined wording occurs in the student's question.
   // "Used textbooks" + "college textbooks" can combine, "pet food" + "baby food" cannot.
@@ -44,13 +45,7 @@ export function relatedStudiesSpec(spec) {
   // and offer research terms in the same OR group, never as new constraints.
   const concepts = (spec.concepts || []).map((concept) => {
     if (!concept.preferredTerm || exact(concept) || concept.required === false) return concept;
-    const term = concept.preferredTerm;
-    const skipped = term.match(/^(?:skip|skipping|avoid|avoiding) ([\p{L} -]+)$/iu)?.[1];
-    const alternatives = skipped
-      ? [skipped + " nonuse", "barriers to " + skipped + " use", skipped + " use"]
-      : /^wearable fitness (?:device|technology)s? adoption$/i.test(term)
-        ? ["fitness tracker adoption", "fitness tracker acceptance", "intention to use fitness trackers"]
-        : [];
+    const alternatives = studyAlternatives(concept.preferredTerm);
     return alternatives.length ? { ...concept, synonyms: [...new Set([...alternatives, ...(concept.synonyms || [])])].slice(0, 5) } : concept;
   });
   return mergeSuppliedResearchSpec(spec, {
@@ -139,7 +134,15 @@ export function resultQueryFilters(spec) {
 /** Shared visibility rules keep in-page navigation aligned with rendered sections. */
 export function resultDatabaseRecommendations(plan) {
   const seen = new Set();
-  return (plan?.recommendations || []).filter((resource) => {
+  const resources = [...(plan?.recommendations || [])];
+  const spec = plan?.researchSpec;
+  if (spec?.mode === "scholarly" && !spec.sourceRequirements?.peerReviewed && !plan.navigationOnly
+      && !/\b(?:studies|articles?|scholarly|journals?|papers?)\b/i.test(spec.topic) && asksForBehavioralEvidence(spec.topic)) {
+    const mintel = MARKET_RESOURCES.mintel;
+    resources.push({ id: "mintel", name: mintel.name, accessUrl: mintel.href, subjectArea: "Consumer reports",
+      bestFor: "Supplementary consumer surveys about motivations and barriers. Wake sign-in required. Check whether your assignment permits industry reports." });
+  }
+  return resources.filter((resource) => {
     const key = resource.id || resource.name;
     if (!key || seen.has(key) || !(resource.accessUrl || resource.url)) return false;
     seen.add(key);

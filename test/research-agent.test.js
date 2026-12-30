@@ -540,7 +540,9 @@ test("market questions lead with an appropriate report or data link, without rep
     ["How have purchasing trends for pet technology changed in the United States?", "consumer", "mintel", /pet technology/i],
   ];
   for (const [topic, kind, resourceId, searchTerm] of cases) {
-    const plan = buildResearchPlan(topic);
+    // An explicit report search remains available even for behavioral questions.
+    const dataSelected = kind === "consumer" && /^(?:Why|What drives)/.test(topic);
+    const plan = dataSelected ? buildResearchPlan(topic, 5, "auto", "data") : buildResearchPlan(topic);
     assert.equal(plan.modeId, "data");
     assert.equal(plan.recommendations[0].id, resourceId);
     const route = marketResearchRoute(plan.researchSpec);

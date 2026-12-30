@@ -175,3 +175,43 @@ test("empty lanes retain the difference between zero hits, rejected records and 
   assert.equal(lane([{ status: "empty", retrievedCount: 0 }, { status: "timeout" }]).emptyReason, "search_incomplete");
   assert.equal(lane([{ status: "disabled" }]).emptyReason, "provider_unavailable");
 });
+
+import { publicStatistics, PUBLIC_TABLE_INDEX } from "../server/publicStatistics.js";
+import { buildResearchSpec } from "../config/researchSpec.js";
+
+test("public statistics are scoped metadata leads, never abstract evidence or a substitute for another population", () => {
+  const total = buildResearchSpec("How many U.S. students study abroad each year?");
+  const [row] = publicStatistics(total);
+  assert.match(row.url, /opendoorsdata\.org/);
+  assert.equal(row.sourceProvider, PUBLIC_TABLE_INDEX);
+  assert.equal(row.abstractText, undefined);
+  assert.match(row.tableScope, /academic credit/);
+  const housing = buildResearchSpec("What percentage of U.S. college students live on campus, off campus or with family?");
+  const [historical] = publicStatistics(housing);
+  assert.match(historical.url, /#page=117/);
+  assert.match(historical.tableScope, /2015–16/);
+  for (const invalid of [
+    { ...total, facets: { ...total.facets, geography: "Canada" } },
+    { ...total, facets: { ...total.facets, population: "first-year students" } },
+    { ...total, topic: "What percentage of U.S. students study abroad?" },
+    { ...total, concepts: [...total.concepts, { preferredTerm: "Spain", required: true }] },
+    { ...housing, mode: "scholarly" },
+    { ...housing, sourceRequirements: { publicationYearFrom: 2020 } },
+    { ...housing, sourceRequirements: { peerReviewed: true } },
+    { ...housing, facets: { ...housing.facets, timePeriod: "in 2024" } },
+    { ...housing, excludedTerms: ["parents"] }
+  ]) assert.deepEqual(publicStatistics(invalid), []);
+});
+
+test("matched public tables preserve the partial status of a failed library lookup", async () => {
+  const saved = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 429 });
+  try {
+    const researchSpec = buildResearchSpec("How many U.S. students study abroad each year?");
+    const { results, outcomes } = await discoverSourcesForScope(["study abroad annual national totals"], 5, "data", "library", { researchSpec });
+    assert.equal(results[0]?.sourceProvider, PUBLIC_TABLE_INDEX);
+    assert.equal(sourceDiscoveryStatus("library", results, outcomes).lanes.library.status, "partial");
+    const open = await discoverSourcesForScope(["study abroad annual national totals"], 5, "data", "open-access", { researchSpec });
+    assert.equal(open.results.length, 0);
+  } finally { globalThis.fetch = saved; }
+});

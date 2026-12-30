@@ -1,3 +1,4 @@
+import { PUBLIC_TABLE_INDEX, publicStatistics } from "./publicStatistics.js";
 import { checkSourceIdentities } from "./sourceIdentityCheck.js";
 import { rerankSources } from "./sourceRerank.js";
 import {
@@ -47,12 +48,14 @@ export async function discoverSourcesForScope(
     openAccessPromise,
   ]);
 
-  const candidateCount = libraryResults.length + openAccessResults.length;
+  const tables = includesLibraryResults(scope) && modeId === "data" && !signal?.aborted ? publicStatistics(spec) : [];
+  if (tables.length) outcomes.library.push({ provider: PUBLIC_TABLE_INDEX, status: "success", resultCount: tables.length });
+  const candidateCount = libraryResults.length + tables.length + openAccessResults.length;
   if (candidateCount > 0 && !options.signal?.aborted) options.onStage?.("ranking", { candidateCount });
   const retrievedAt = new Date().toISOString();
   const results = rankSourceResults([
     ...libraryResults.map((result) => ({ ...result, accessScope: result.accessScope || "library" })),
-    ...openAccessResults,
+    ...tables, ...openAccessResults,
   ].map((result) => ({ ...result, retrievedAt: result.retrievedAt || retrievedAt })), spec, scope === "both" ? limit * 2 : limit);
   return { results, outcomes, identity: sourceIdentityStatus(results, spec, outcomes), recovery: buildSearchRecovery(spec, { outcomes, resultCount: results.length }) };
 }

@@ -85,8 +85,8 @@ function PreviewDialog({ items, index, onPreview, onShowResult, onOpen }) {
         <SourceIdentityNotice source={record} />
         <SourceFitSummary assessment={record.sourceAssessment} />
         {reason && <p className="preview-reason">{reason}</p>}
-        <h3>{!abstract.text ? "Record only" : abstract.partial ? "Abstract excerpt" : "Provider abstract"}</h3>
-        <p>{abstract.text || "The provider supplied no abstract. Open the record to check what this source covers."}</p>
+        <h3>{record.tableScope ? "Public table · Navigator scope note" : !abstract.text ? "Record only" : abstract.partial ? "Abstract excerpt" : "Provider abstract"}</h3>
+        <p>{record.tableScope || abstract.text || "The provider supplied no abstract. Open the record to check what this source covers."}</p>
         <p className="preview-meta">{record.abstractSource || record.sourceProvider || "Provider metadata"} · Check the original for context, access and edition. No full text was read.</p>
         {record.doi && <p className="preview-meta">DOI · {record.doi}</p>}
       </div>
@@ -140,7 +140,7 @@ export default function SourceGallery({ groups, selectRecord, spec, incomplete, 
           aria-label={["Preview " + (record.title || "untitled source"), warning || reason].filter(Boolean).join(". ")} onClick={() => onPreview(sourceKey(record))}>
           <SourceThumbnail source={record} illustration={illustration} />
           <span className="preview-card-copy">
-            <span className="preview-type">{sourcePublicationYear(record) || "Undated"} · {!abstract.text ? "Record only" : abstract.partial ? "Abstract excerpt" : "Abstract available"}</span>
+            <span className="preview-type">{sourcePublicationYear(record) || "Undated"} · {record.tableScope ? "Public table" : !abstract.text ? "Record only" : abstract.partial ? "Abstract excerpt" : "Abstract available"}</span>
             <strong>{record.title || "Untitled source"}</strong>
             {warning ? <span className="preview-warning">{warning}</span> :
               reason ? <span className="preview-recommendation">{reason}</span> :

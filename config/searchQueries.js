@@ -14,16 +14,25 @@ export function sourceQueryVariants(spec) {
   const canonical = researchSpecQuery(spec);
   if (spec.knownItem) return [canonical].filter(Boolean);
   const concepts = (spec.concepts || []).filter((concept) => concept.required !== false && concept.preferredTerm);
+  const campusAliases = {
+    "college students": '("college students" OR "university students" OR undergraduates)',
+    "college athletes": '("college athletes" OR "collegiate athletes" OR "university athletes")',
+  };
+  const population = clean(spec.facets?.population).toLowerCase();
+  const campusAlias = spec.mode === "scholarly" && Object.hasOwn(campusAliases, population) && !/\bundergraduates?\b|["“]/i.test(spec.topic || "") && campusAliases[population];
   const compile = (variant) => {
     const expressions = researchConceptExpressions(spec, (concept, index) => {
-      const synonyms = (concept.synonyms || []).map(clean).filter(Boolean);
+      const synonyms = concept.exactPhrase ? [] : (concept.synonyms || []).map(clean).filter(Boolean);
       const terms = variant === "expanded"
         ? [concept.preferredTerm, ...synonyms.slice(0, spec.searchExpansion === "full-synonyms" ? 5 : 3)]
         : [synonyms.length && index === variant ? synonyms[0] : concept.preferredTerm];
       const expression = [...new Set(terms.map(clean))].map((term) => formatResearchTerm(term, term === clean(concept.preferredTerm) ? conceptTermOptions(concept) : { exact: concept.exactPhrase === true })).join(" OR ");
       return terms.length > 1 ? `(${expression})` : expression;
     });
-    for (const facet of researchFacetExpressions(spec)) if (!expressions.some((expression) => expression.toLowerCase().includes(facet.toLowerCase()))) expressions.push(facet);
+    for (const facet of researchFacetExpressions(spec)) {
+      if (expressions.some((expression) => expression.toLowerCase().includes(facet.toLowerCase()))) continue;
+      expressions.push(variant === "expanded" && campusAlias && facet.toLowerCase() === formatResearchTerm(population) ? campusAlias : facet);
+    }
     return expressions.join(" AND ");
   };
   const expanded = compile("expanded");

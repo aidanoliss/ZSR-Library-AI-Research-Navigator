@@ -726,3 +726,29 @@ test("Primo rate limits do not trigger more equivalent-query requests", async ()
     assert.ok(calls.length <= 5, "a separate fallback provider is bounded too");
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("data searches accept provider market reports without reclassifying news, articles or generic reports", () => {
+  const title = "U.S. apparel rental market research report";
+  const docs = ["market_report", "Industry report", "report", "press release", "article", "newspaper article"]
+    .map((type, index) => ({ type, title, url: "https://example.org/" + index, date: "2024" }));
+  docs.push({ type: "report", title: "Apparel rental", abstract: title, url: "https://example.org/other" });
+  for (const [index, doc] of docs.entries()) {
+    const rows = normalizePrimoDocs({ docs: [doc] }, { query: "apparel rental", modeId: "data" });
+    assert.equal(rows.length, Number(index < 3), doc.type);
+    if (rows.length) assert.equal(rows[0].sourceKind, "market-report");
+  }
+});
+
+test("Primo receives the compiled phrase without stripping on or for", async () => {
+  const original = globalThis.fetch;
+  const query = '"on-campus housing" AND "support for students"';
+  let sent;
+  globalThis.fetch = async url => {
+    sent = new URL(url).searchParams.get("q");
+    return { ok: true, json: async () => ({ docs: [] }) };
+  };
+  try {
+    await searchPrimo(query, 6, "data", { researchSpec: buildResearchSpec(query, { modeId: "data" }) });
+    assert.equal(sent, "any,contains," + query);
+  } finally { globalThis.fetch = original; }
+});
